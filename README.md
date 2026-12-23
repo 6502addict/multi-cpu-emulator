@@ -1,2 +1,65 @@
-# multi-cpu-emulator
-emulator supporting 65xx, 6800, 6809, ins8060, 2650, 8080, 8085, cpu8  cpu
+# em : a multi CPU emulator
+
+em emulates several 8 bit machines. The processors, devices and consoles are
+plugins, and each machine is described by a JavaScript configuration file.
+
+| Machine | Processor |
+|---------|-----------|
+| apple1 | 6502, 65C02, 6800, 6809 |
+| swtpc | 6800, 6809 |
+| altair | 8080, 8085 |
+| tavernier | 6809 |
+| 2650 | Signetics 2650 |
+| scmp | SC/MP (INS8060) |
+| cpu8 | cpu8 |
+
+The [tutorial](tutorial.pdf) shows how to boot each machine.
+
+## Download
+
+Linux x86_64 binaries (needs libX11) are on the
+[releases page](https://github.com/6502addict/multi-cpu-emulator/releases/latest).
+
+    tar -xzf em-1.0-linux-x86_64.tar.gz -C ~
+    ~/em/em apple1
+
+em looks for its files in `~/em`. If you extract it somewhere else, set
+`EMPATH` to that directory:
+
+    tar -xzf em-1.0-linux-x86_64.tar.gz -C /some/dir
+    export EMPATH=/some/dir/em
+    $EMPATH/em apple1
+
+## Build from the sources
+
+You need a C compiler, make, the X11 headers and the X11 bitmaps
+(on Debian and Ubuntu: `sudo apt install build-essential libx11-dev xbitmaps`).
+
+    make install
+
+This builds em and installs it in `~/em` (or in `$EMPATH`).
+
+## Keyboard
+
+The console uses a French AZERTY keyboard table
+(`common/consoles/std_console.c`).
+
+## License
+
+Copyright (c) Didier (6502addict).
+
+em is free for **noncommercial** use, under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
+For commercial use, contact me.
+
+This license does not cover the files written by other people, which keep
+their own terms:
+
+* Duktape, the JavaScript engine: MIT license (see the header of
+  `common/js/duktape.c`).
+* `wozmon6800` and `wozmon6809`: GPL v3 ([text](gpl-3.0.txt)), from the 6800
+  port by Eric Smith. The sources are in `machines/apple1/roms/src`.
+* The other ROMs, disk images, programs and documents under `machines/`
+  belong to their authors.
+
+If you hold the rights to one of these files and want it removed, contact me.
