@@ -1,0 +1,201 @@
+/* PLM8ARGS: -o 0 */
+/* CMON : a Wozmon-like monitor for the cpu8, written in PLM8
+ *
+ *   XXX <CR>        show the byte at XXX
+ *   XXX.YYY <CR>    show the bytes from XXX to YYY (8 a line)
+ *   .YYY <CR>       the same, from the last address
+ *   XXX: AA BB CC   store bytes from XXX on (more bytes after spaces)
+ *   XXXR            run the program at XXX  (or  XXX <CR>  then  R)
+ *   ESC             back to the prompt
+ *
+ * It runs at 000 (reset).  UART 6850 at FF0 (status) and FF1 (data) ;
+ * bit 0 of the status is RDRF (a character is there), bit 1 is TDRE (ready to send). */
+
+DECLARE uart$status BYTE AT (0FF0H);
+DECLARE uart$data   BYTE AT (0FF1H);
+
+DECLARE cr   LITERALLY '0DH',
+        lf   LITERALLY '0AH',
+        esc  LITERALLY '1BH',
+        FOREVER LITERALLY 'WHILE 1';
+
+DECLARE xam   ADDRESS;                     /* the address to examine, and to run */
+DECLARE stp   ADDRESS;                     /* where the next stored byte goes */
+DECLARE value ADDRESS;                     /* the number being typed */
+DECLARE xbyte BASED xam BYTE;              /* the byte at xam */
+DECLARE sbyte BASED stp BYTE;              /* the byte at stp */
+DECLARE mode  BYTE;                        /* 0 nothing yet, 1 store, 2 range, 3 an address waits for CR */
+DECLARE have  BYTE;                        /* some digits have been typed */
+DECLARE c     BYTE;                        /* the last character */
+DECLARE (digit, k) BYTE;                  /* a hexadecimal digit, a counter */
+
+/* ---- console ---- */
+
+get$char: PROCEDURE;                       /* wait for a character, in upper case, into c */
+    DO WHILE (uart$status AND 1) = 0;
+    END;
+    c = uart$data;
+    IF c >= 'a' THEN
+        c = c AND 5FH;                     /* a to z : upper case */
+END get$char;
+
+put$char: PROCEDURE (ch);
+    DECLARE ch BYTE;
+    DO WHILE (uart$status AND 2) = 0;
+    END;
+    uart$data = ch;
+END put$char;
+
+crlf: PROCEDURE;
+    CALL put$char(cr);
+    CALL put$char(lf);
+END crlf;
+
+put$nibble: PROCEDURE (n);
+    DECLARE n BYTE;
+    n = n AND 0FH;
+    IF n < 10 THEN
+        n = n + '0';
+    ELSE
+        n = n + 37H;
+    CALL put$char(n);
+END put$nibble;
+
+put$hex2: PROCEDURE (v);
+    DECLARE v BYTE;
+    CALL put$nibble(SHR(v, 4));
+    CALL put$nibble(v);
+END put$hex2;
+
+put$address: PROCEDURE (a);                /* XXXX: */
+    DECLARE a ADDRESS;
+    CALL put$hex2(HIGH(a));
+    CALL put$hex2(LOW(a));
+    CALL put$char(':');
+END put$address;
+
+hex$value: PROCEDURE;                      /* digit = the value of c (0 to 15), or 0FFH when c is not a hexadecimal digit */
+    digit = c - '0';
+    IF digit >= 10 THEN
+        DO;
+        digit = digit - 7;                 /* 'A' is 10 now */
+        IF digit < 10 THEN
+            digit = 0FFH;
+        END;
+END hex$value;
+
+/* ---- commands ---- */
+
+new$line: PROCEDURE;
+    CALL crlf;
+    mode = 0;
+    have = 0;
+    value = 0;
+END new$line;
+
+new$row: PROCEDURE;                          /* a new line that starts with the address xam */
+    CALL crlf;
+    CALL put$address(xam);
+END new$row;
+
+dump: PROCEDURE;                           /* the bytes from xam to value */
+    DECLARE more BYTE;
+
+    more = 1;
+    CALL new$row;
+    DO WHILE more;
+        CALL put$char(' ');
+        CALL put$hex2(xbyte);
+        IF xam >= value THEN
+            more = 0;
+        xam = xam + 1;                     /* a following .YYY goes on after the last byte */
+        IF more THEN
+            IF (LOW(xam) AND 7) = 0 THEN
+                CALL new$row;
+    END;
+END dump;
+
+finish: PROCEDURE;                         /* the number typed is complete : use it according to the mode */
+    IF have = 0 THEN
+        RETURN;
+    value = value AND 0FFFH;               /* 12 bits of address */
+    IF mode = 1 THEN
+        DO;
+        sbyte = LOW(value);
+        stp = stp + 1;
+        END;
+    ELSE IF mode = 2 THEN
+        CALL dump;
+    ELSE
+        DO;
+        xam = value;
+        stp = value;
+        mode = 3;
+        END;
+    have = 0;
+    value = 0;
+END finish;
+
+end$of$line: PROCEDURE;                    /* CR */
+    CALL finish;
+    IF mode = 3 THEN
+        DO;
+        CALL new$row;
+        CALL put$hex2(xbyte);
+        END;
+    CALL new$line;
+END end$of$line;
+
+prompt: PROCEDURE;                           /* a backslash on a new line */
+    CALL crlf;
+    CALL put$char(5CH);
+    CALL new$line;
+END prompt;
+
+/* ---- the monitor ---- */
+
+uart$status = 3;                           /* master reset of the 6850 */
+uart$status = 15H;                         /* divide by 16, 8 bits, no parity, 1 stop */
+xam = 0;
+stp = 0;
+CALL prompt;
+DO FOREVER;
+    CALL get$char;
+    IF c = cr THEN
+        CALL end$of$line;
+    ELSE
+        DO;
+        CALL put$char(c);                  /* echo */
+        IF c = esc THEN
+            CALL prompt;
+        ELSE IF c = '.' THEN
+            DO;
+            CALL finish;
+            mode = 2;
+            END;
+        ELSE IF c = ':' THEN
+            DO;
+            CALL finish;
+            mode = 1;
+            END;
+        ELSE IF c = 'R' THEN
+            DO;
+            CALL finish;
+            JUMP xam;
+            END;
+        ELSE IF c = ' ' THEN
+            CALL finish;
+        ELSE
+            DO;
+            CALL hex$value;
+            IF digit < 16 THEN
+                DO;
+                DO k = 1 TO 4;
+                    value = SHL(value, 1);
+                END;
+                value = value + digit;
+                have = 1;
+                END;
+            END;
+        END;
+END;

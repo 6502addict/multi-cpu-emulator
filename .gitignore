@@ -1,0 +1,19 @@
+# build products and editor files
+*~
+*.orig
+*.o
+*.so
+obj/
+build/
+*.lst
+*.tar.gz
+
+# not published
+src-machines/
+tools/
+attic/
+common/consoles/tools/
+machines/alcyane/
+TAVDOSU2*
+tavdos_en.dsk
+

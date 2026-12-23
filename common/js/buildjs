@@ -1,0 +1,19 @@
+#!/bin/bash
+HERE=`pwd`
+echo $HERE
+cd $HERE
+cd $HERE/tools
+
+
+rm -rf     $HERE/tools/duktape-2.6.0
+cd         $HERE/tools
+tar xvf    $HERE/tools/tarballs/duktape-2.6.0.tar.xz
+cd         $HERE/tools/duktape-2.6.0
+make -f    Makefile.dukdebug
+cd         $HERE
+cp         $HERE/tools/duktape-2.6.0/prep/*                                                $HERE/js
+cp         $HERE/tools/duktape-2.6.0/examples/debug-trans-socket/duk_trans_socket.h        $HERE/js
+cp         $HERE/tools/duktape-2.6.0/examples/debug-trans-socket/duk_trans_socket_unix.c   $HERE/js
+cp         $HERE/tools/duktape-2.6.0/extras/module-duktape/duk_module_duktape.c            $HERE/js
+cp         $HERE/tools/duktape-2.6.0/extras/module-duktape/duk_module_duktape.h            $HERE/js
+rm -rf     $HERE/tools/duktape-2.6.0

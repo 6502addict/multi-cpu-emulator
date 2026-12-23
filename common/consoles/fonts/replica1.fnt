@@ -1,0 +1,713 @@
+S: 64
+W:  5
+H:  8
+
+P:0
+C:76543210
+0:XXX      
+1:XXX ***  
+2:XXX*   * 
+3:XXX* * * 
+4:XXX* * * 
+5:XXX* **  
+6:XXX*     
+7:XXX **** 
+
+P:1
+C:76543210
+0:XXX     
+1:XXX  *   
+2:XXX * *  
+3:XXX*   * 
+4:XXX***** 
+5:XXX*   * 
+6:XXX*   * 
+7:XXX*   * 
+
+P:2
+C:76543210
+0:XXX        
+1:XXX****  
+2:XXX*   * 
+3:XXX*   * 
+4:XXX****  
+5:XXX*   * 
+6:XXX*   * 
+7:XXX****  
+
+P:3
+C:76543210
+0:XXX       
+1:XXX ***  
+2:XXX*   * 
+3:XXX*      
+4:XXX*      
+5:XXX*      
+6:XXX*   * 
+7:XXX ***  
+
+P:4
+C:76543210
+0:XXX        
+1:XXX****   
+2:XXX*   *  
+3:XXX*   * 
+4:XXX*   * 
+5:XXX*   * 
+6:XXX*   *  
+7:XXX****   
+
+P:5
+C:76543210
+0:XXX        
+1:XXX***** 
+2:XXX*      
+3:XXX*      
+4:XXX****   
+5:XXX*      
+6:XXX*      
+7:XXX***** 
+
+P:6
+C:76543210
+0:XXX        
+1:XXX***** 
+2:XXX*      
+3:XXX*      
+4:XXX****   
+5:XXX*      
+6:XXX*      
+7:XXX*      
+
+P:7
+C:76543210
+0:XXX        
+1:XXX ****  
+2:XXX*    
+3:XXX*      
+4:XXX*  ** 
+5:XXX*   * 
+6:XXX*   * 
+7:XXX ****  
+
+P:8
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*   * 
+3:XXX*   * 
+4:XXX***** 
+5:XXX*   * 
+6:XXX*   * 
+7:XXX*   * 
+
+P:9
+C:76543210
+0:XXX        
+1:XXX ***  
+2:XXX  *   
+3:XXX  *   
+4:XXX  *   
+5:XXX  *   
+6:XXX  *   
+7:XXX ***  
+
+P:10
+C:76543210
+0:XXX        
+1:XXX    * 
+2:XXX    *  
+3:XXX    *  
+4:XXX    *  
+5:XXX    *  
+6:XXX*   *  
+7:XXX ***   
+
+P:11
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*  *  
+3:XXX* *   
+4:XXX**    
+5:XXX* *   
+6:XXX*  *  
+7:XXX*   * 
+
+P:12
+C:76543210
+0:XXX        
+1:XXX*      
+2:XXX*      
+3:XXX*      
+4:XXX*      
+5:XXX*      
+6:XXX*      
+7:XXX***** 
+
+P:13
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX** ** 
+3:XXX* * * 
+4:XXX* * * 
+5:XXX*   * 
+6:XXX*   * 
+7:XXX*   * 
+
+P:14
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*   * 
+3:XXX**  * 
+4:XXX* * * 
+5:XXX*  ** 
+6:XXX*   * 
+7:XXX*   * 
+
+P:15
+C:76543210
+0:XXX        
+1:XXX ***   
+2:XXX*   *  
+3:XXX*   * 
+4:XXX*   * 
+5:XXX*   * 
+6:XXX*   *  
+7:XXX ***   
+
+P:16
+C:76543210
+0:XXX        
+1:XXX****  
+2:XXX*   * 
+3:XXX*   * 
+4:XXX****  
+5:XXX*      
+6:XXX*      
+7:XXX*      
+
+P:17
+C:76543210
+0:XXX        
+1:XXX ***   
+2:XXX*   *  
+3:XXX*   * 
+4:XXX*   * 
+5:XXX* * * 
+6:XXX*  *    
+7:XXX ** * 
+
+P:18
+C:76543210
+0:XXX        
+1:XXX****  
+2:XXX*   * 
+3:XXX*   * 
+4:XXX****  
+5:XXX* *   
+6:XXX*  *  
+7:XXX*   * 
+
+P:19
+C:76543210
+0:XXX        
+1:XXX ***  
+2:XXX*   * 
+3:XXX*      
+4:XXX ***  
+5:XXX    * 
+6:XXX*   * 
+7:XXX ***  
+
+P:20
+C:76543210
+0:XXX        
+1:XXX***** 
+2:XXX  *   
+3:XXX  *   
+4:XXX  *   
+5:XXX  *   
+6:XXX  *   
+7:XXX  *   
+
+P:21
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*   * 
+3:XXX*   * 
+4:XXX*   * 
+5:XXX*   * 
+6:XXX*   * 
+7:XXX ***  
+
+P:22
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*   * 
+3:XXX*   * 
+4:XXX*   *  
+5:XXX*   *  
+6:XXX * *   
+7:XXX  *   
+
+P:23
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*   * 
+3:XXX*   * 
+4:XXX* * * 
+5:XXX* * * 
+6:XXX** ** 
+7:XXX*   * 
+
+P:24
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*   * 
+3:XXX * *  
+4:XXX  *   
+5:XXX * *  
+6:XXX*   * 
+7:XXX*   * 
+
+P:25
+C:76543210
+0:XXX        
+1:XXX*   * 
+2:XXX*   * 
+3:XXX*   * 
+4:XXX * *  
+5:XXX  *   
+6:XXX  *   
+7:XXX  *   
+
+P:26
+C:76543210
+0:XXX        
+1:XXX***** 
+2:XXX    * 
+3:XXX   *  
+4:XXX  *   
+5:XXX *     
+6:XXX*      
+7:XXX***** 
+
+P:27
+C:76543210
+0:XXX        
+1:XXX*****  
+2:XXX**     
+3:XXX**     
+4:XXX**     
+5:XXX**     
+6:XXX**     
+7:XXX*****  
+
+P:28
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX*      
+3:XXX *     
+4:XXX  *    
+5:XXX   *   
+6:XXX    *  
+7:XXX        
+
+P:29
+C:76543210
+0:XXX        
+1:XXX*****  
+2:XXX   **  
+3:XXX   **  
+4:XXX   **  
+5:XXX   **  
+6:XXX   **  
+7:XXX*****  
+
+P:30
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX        
+3:XXX  *   
+4:XXX * *  
+5:XXX*   * 
+6:XXX       
+7:XXX       
+
+P:31
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX       
+3:XXX        
+4:XXX        
+5:XXX        
+6:XXX        
+7:XXX*****
+
+P:32
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX        
+3:XXX        
+4:XXX        
+5:XXX        
+6:XXX        
+7:XXX        
+
+P:33
+C:76543210
+0:XXX        
+1:XXX  *   
+2:XXX  *   
+3:XXX  *   
+4:XXX  *   
+5:XXX  *       
+6:XXX        
+7:XXX  *   
+
+P:34
+C:76543210
+0:XXX        
+1:XXX * *  
+2:XXX * *  
+3:XXX * *  
+4:XXX        
+5:XXX        
+6:XXX        
+7:XXX        
+
+P:35
+C:76543210
+0:XXX        
+1:XXX * *  
+2:XXX * *  
+3:XXX***** 
+4:XXX * *  
+5:XXX***** 
+6:XXX * *  
+7:XXX * *  
+
+P:36
+C:76543210
+0:XXX        
+1:XXX  *   
+2:XXX **** 
+3:XXX* *   
+4:XXX ***  
+5:XXX  * * 
+6:XXX****  
+7:XXX  *   
+
+P:37
+C:76543210
+0:XXX        
+1:XXX**   
+2:XXX**  *  
+3:XXX   *   
+4:XXX  *    
+5:XXX *  
+6:XXX*  ** 
+7:XXX   **     
+
+P:38
+C:76543210
+0:XXX        
+1:XXX *    
+2:XXX* *   
+3:XXX* *   
+4:XXX *    
+5:XXX* * * 
+6:XXX*  *  
+7:XXX ** * 
+
+P:39
+C:76543210
+0:XXX        
+1:XXX  *  
+2:XXX  *   
+3:XXX  *    
+4:XXX        
+5:XXX        
+6:XXX        
+7:XXX        
+
+P:40
+C:76543210
+0:XXX        
+1:XXX  *  
+2:XXX *   
+3:XXX*    
+4:XXX*    
+5:XXX*    
+6:XXX *   
+7:XXX  *  
+
+P:41
+C:76543210
+0:XXX        
+1:XXX  *     
+2:XXX   *    
+3:XXX    *   
+4:XXX    *   
+5:XXX    *   
+6:XXX   *    
+7:XXX  *     
+
+P:42
+C:76543210
+0:XXX        
+1:XXX  *   
+2:XXX* * * 
+3:XXX ***  
+4:XXX  * 
+5:XXX ***  
+6:XXX* * * 
+7:XXX  *   
+
+P:43
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX  *   
+3:XXX  *   
+4:XXX***** 
+5:XXX  *   
+6:XXX  *   
+7:XXX        
+
+P:44
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX        
+3:XXX        
+4:XXX        
+5:XXX  *   
+6:XXX  *   
+7:XXX *    
+
+P:45
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX        
+3:XXX        
+4:XXX***** 
+5:XXX        
+6:XXX        
+7:XXX        
+
+P:46
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX        
+3:XXX        
+4:XXX        
+5:XXX        
+6:XXX     
+7:XXX  *   
+
+P:47
+C:76543210
+0:XXX        
+1:XXX       
+2:XXX    *  
+3:XXX   *   
+4:XXX  *    
+5:XXX *     
+6:XXX*      
+7:XXX        
+
+P:48
+C:76543210
+0:XXX        
+1:XXX ***  
+2:XXX*   * 
+3:XXX*  ** 
+4:XXX* * *
+5:XXX**  * 
+6:XXX*   * 
+7:XXX ***  
+
+P:49
+C:76543210
+0:XXX        
+1:XXX  *   
+2:XXX **   
+3:XXX  *   
+4:XXX  *   
+5:XXX  *   
+6:XXX  *   
+7:XXX *** 
+
+P:50
+C:76543210
+0:XXX        
+1:XXX ***  
+2:XXX*   * 
+3:XXX    * 
+4:XXX  **  
+5:XXX *    
+6:XXX*      
+7:XXX***** 
+
+P:51
+C:76543210
+0:XXX        
+1:XXX*****  
+2:XXX    * 
+3:XXX   * 
+4:XXX  **  
+5:XXX    * 
+6:XXX*   * 
+7:XXX ***  
+
+P:52
+C:76543210
+0:XXX        
+1:XXX   *  
+2:XXX  **  
+3:XXX * *  
+4:XXX*  *  
+5:XXX***** 
+6:XXX   *  
+7:XXX   *  
+
+P:53
+C:76543210
+0:XXX        
+1:XXX***** 
+2:XXX*      
+3:XXX****   
+4:XXX    *  
+5:XXX    * 
+6:XXX*   *  
+7:XXX ***   
+
+P:54
+C:76543210
+0:XXX        
+1:XXX  ***  
+2:XXX *     
+3:XXX*      
+4:XXX****  
+5:XXX*   * 
+6:XXX*   * 
+7:XXX ***  
+
+P:55
+C:76543210
+0:XXX        
+1:XXX***** 
+2:XXX    * 
+3:XXX   *  
+4:XXX  *   
+5:XXX *    
+6:XXX *    
+7:XXX *    
+
+P:56
+C:76543210
+0:XXX        
+1:XXX ***  
+2:XXX*   * 
+3:XXX*   * 
+4:XXX ***  
+5:XXX*   * 
+6:XXX*   * 
+7:XXX ***  
+
+P:57
+C:76543210
+0:XXX        
+1:XXX ***  
+2:XXX*   * 
+3:XXX*   * 
+4:XXX **** 
+5:XXX    * 
+6:XXX   *  
+7:XXX***   
+
+P:58
+C:76543210
+0:XXX     
+1:XXX        
+2:XXX        
+3:XXX  *   
+4:XXX     
+5:XXX  *    
+6:XXX       
+7:XXX        
+
+P:59
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX *   
+3:XXX        
+4:XXX        
+5:XXX *   
+6:XXX *   
+7:XXX*    
+
+P:60
+C:76543210
+0:XXX        
+1:XXX   * 
+2:XXX  *   
+3:XXX *    
+4:XXX*     
+5:XXX *    
+6:XXX  *   
+7:XXX   * 
+
+P:61
+C:76543210
+0:XXX        
+1:XXX        
+2:XXX        
+3:XXX***** 
+4:XXX        
+5:XXX***** 
+6:XXX        
+7:XXX        
+
+P:62
+C:76543210
+0:XXX        
+1:XXX *    
+2:XXX  *   
+3:XXX   *  
+4:XXX    * 
+5:XXX   *   
+6:XXX  *   
+7:XXX *    
+
+P:63
+C:76543210
+0:XXX     
+1:XXX ***  
+2:XXX*   * 
+3:XXX   * 
+4:XXX  *  
+5:XXX  *    
+6:XXX        
+7:XXX  *
+
+Z:
+
+
+
+
