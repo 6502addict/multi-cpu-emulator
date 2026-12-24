@@ -1,0 +1,48 @@
+em : the keyboard of the X11 console
+====================================
+
+Choice of the keymap
+--------------------
+
+  1. the option "keymap" of console.attach(), in the configuration of a machine
+  2. else the environment variable EMKEYMAP
+  3. else "system"
+
+  system    the layout of your system (see "setxkbmap -query")
+  qwerty    same as "system"
+  azerty    the built in French AZERTY table
+
+  export EMKEYMAP=azerty
+
+The variable LANG is not used : it gives the language, not the keyboard.
+
+Keys (keymap "system")
+----------------------
+
+  letters                  always sent in upper case
+  Ctrl + letter            control code ($01 to $1A)
+  AltGr                    works as on your system
+  Enter                    $0D
+  Backspace                $08
+  Tab                      $09
+  Esc                      $1B
+  dead keys ^ ` ~ ' "      send the sign at once
+  accented letters         not sent (ASCII only)
+  arrows, F keys, Del      not sent
+
+Keys of the window (both keymaps)
+---------------------------------
+
+  Shift + Page Up / Down   scroll the history by a page  (see the note below)
+  Shift + Home / End       oldest line / back to the live screen
+  mouse wheel              scroll the history
+
+Keymap "azerty"
+---------------
+
+  letters in upper case, no Ctrl keys.
+  Note : Page Up sends a "/" with this table, so Shift + Page Up comes back
+  at once to the live screen. Use the mouse wheel.
+
+The network and serial consoles are not concerned : the keyboard is the one of
+the terminal at the other end.

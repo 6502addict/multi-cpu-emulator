@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xos.h>
@@ -32,6 +33,7 @@ static char         font_file[256];            // .fnt file
 static CursorStyle  cursor_style;
 static double       requested_scale;           // option "scale", 0 : not given
 static int          requested_scan;            // option "scan", 2 : "double", every line of the font twice
+static int          keymap_azerty;             // "keymap" or EMKEYMAP : 0 "system", 1 "azerty"
 static unsigned char charmap[128];             // ASCII code -> glyph of the font, 0xFF : not shown
 
 
@@ -65,6 +67,7 @@ static int  KeyCount();
 static int  Service();
 static int  RealDrawChar(unsigned char, int, int);
 static void BuildScaledChars();
+static void ScrollBack(int);
 
 
 extern int trace_mode;
@@ -575,6 +578,40 @@ initkeymaps() {
 
 
 
+// The keyboard with the keymap "system" : X translates the key with the layout of the machine
+// (qwerty, azerty, qwertz ...), with Shift, AltGr and Control.  As with the table "azerty", the
+// letters are sent in upper case, the old monitors expect them.
+static void
+SystemKey(XKeyEvent *keyevent) {
+  char   buffer[8];
+  KeySym keysym;
+  int    length;
+  unsigned char code;
+
+  length = XLookupString(keyevent, buffer, sizeof(buffer), &keysym, NULL);
+  code = 0x00;
+  if (length == 1)
+    code = (unsigned char) buffer[0];
+  else {
+    // a dead key gives no character : send the sign printed on the key
+    switch (keysym) {
+    case XK_dead_circumflex:  code = '^';   break;
+    case XK_dead_grave:       code = '`';   break;
+    case XK_dead_tilde:       code = '~';   break;
+    case XK_dead_acute:       code = '\'';  break;
+    case XK_dead_diaeresis:   code = '"';   break;
+    }
+  }
+  // only ASCII goes to the machine, and no DEL
+  if (code == 0x00 || code >= 0x7f)
+    return;
+  if (code >= 'a' && code <= 'z')
+    code = code - 'a' + 'A';
+  // typing goes back to the live screen
+  ScrollBack(-view_offset);
+  EnQueue(kbdqueue, code);
+}
+
 // ASCII code -> glyph of the font.  A font in the order of the screen codes (64 characters,
 // upper case only) goes through the table screencodes[], a font in ASCII order (line
 // "M: ascii", tvi950 for example) is used as it is, lower case letters included.
@@ -612,6 +649,8 @@ SWTPCConsoleInit() {
 __attribute__((visibility("default")))
 Console *
 console_open(const ConsoleOptions *options) {
+  const char *keymap;
+
   snprintf(base_title, sizeof(base_title), "%s", (options->title != NULL) ? options->title : "SWTPC");
   snprintf(font_file, sizeof(font_file), "%s", (options->font != NULL) ? options->font : FONT_FILE);
   requested_scale = options->scale;
@@ -619,6 +658,19 @@ console_open(const ConsoleOptions *options) {
   if (requested_scale > (double) MAX_SCALE) {
     printf("swtpc console: scale must be 1 to %d\n", MAX_SCALE);
     return NULL;
+  }
+  // the keymap of the configuration wins, else the environment variable EMKEYMAP, else "system"
+  keymap = options->keymap;
+  if (keymap == NULL)
+    keymap = getenv("EMKEYMAP");
+  keymap_azerty = 0;
+  if (keymap != NULL && keymap[0] != '\0') {
+    if (!strcasecmp(keymap, "azerty"))
+      keymap_azerty = 1;
+    else if (strcasecmp(keymap, "system") && strcasecmp(keymap, "qwerty")) {
+      printf("swtpc console: unknown keymap '%s' (system, qwerty, azerty)\n", keymap);
+      return NULL;
+    }
   }
   CursorParse("@", &cursor_style);
   if ((options->cursor != NULL) && (CursorParse(options->cursor, &cursor_style) != 0)) {
@@ -1163,6 +1215,8 @@ Event() {
 	  break;
 	}
       }
+      if (!keymap_azerty)
+	SystemKey(keyevent);
       break;
 
     case ButtonPress:
@@ -1198,6 +1252,8 @@ Event() {
       break;
 
     case KeyRelease:
+      if (!keymap_azerty)             // the key has been taken when it was pressed
+	break;
       mode = KBD_MODE_STANDARD;	
       keyevent = (XKeyEvent *) &event;
       if ((keyevent->state & 0x8c) == 0) { 

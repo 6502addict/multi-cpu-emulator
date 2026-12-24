@@ -41,8 +41,16 @@ This builds em and installs it in `~/em` (or in `$EMPATH`).
 
 ## Keyboard
 
-The console uses a French AZERTY keyboard table
-(`common/consoles/std_console.c`).
+The console follows the keyboard layout of your system (QWERTY, AZERTY, ...).
+The letters are sent in upper case.
+
+The former built-in French AZERTY table is still available:
+
+    export EMKEYMAP=azerty
+
+`qwerty` and `system` both follow the layout of your system. The option
+`keymap` of `console.attach()`, in the configuration of a machine, has
+priority over `EMKEYMAP`.
 
 ## License
 

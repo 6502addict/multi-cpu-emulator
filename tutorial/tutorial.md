@@ -5,7 +5,7 @@ Return key. Every screen below was captured from em itself, in its X11 window.
 
 em looks for its files in `$EMPATH` (default `~/em`).
 
-**Keyboard.** The X11 console currently expects a French (AZERTY) keyboard. For `*`, use the keypad.
+**Keyboard.** The X11 console follows the layout of your keyboard. The letters are sent in upper case.
 
 **Disks.** em writes into the disk images : keep a copy of the originals.
 

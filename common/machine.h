@@ -36,6 +36,7 @@ typedef struct s_console_options {
   const char  *term;       // "tty", "ansi", "tvi950", "vt100"
   double       scale;      // zoom of the font, 1 to 4, may be fractional (1.5) : 0 = not given
   int          scan;       // 0 or 1 : every line of the font is drawn once, 2 : twice (the scan "double")
+  const char  *keymap;     // "system" (NULL too) : the layout of the machine, "azerty" : built in table
 } ConsoleOptions;
 
 // A serial line of a device (the channel of a serial board) : the console of the machine, a TCP

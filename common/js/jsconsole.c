@@ -49,6 +49,8 @@ static void ParseOptions(duk_context *ctx, duk_idx_t index, ConsoleOptions *opti
       options->title = duk_require_string(ctx, -1);
     else if (!strcmp(key, "cursor"))
       options->cursor = duk_require_string(ctx, -1);
+    else if (!strcmp(key, "keymap"))
+      options->keymap = duk_require_string(ctx, -1);       // "system" or "azerty"
     else if (!strcmp(key, "font"))
       options->font = duk_require_string(ctx, -1);
     else if (!strcmp(key, "scale")) {
@@ -85,7 +87,7 @@ static int JSConsoleAttach(duk_context *ctx) {
   ConsoleOptions options;
 
   // console.attach(library [, columns [, lines]])
-  // console.attach(library, { cols, rows, title, cursor, font, term })
+  // console.attach(library, { cols, rows, title, cursor, font, term, keymap })
   // the strings of the options stay on the stack of duktape until the console is attached
   machine = getMachine(ctx);
   memset(&options, 0, sizeof(options));
