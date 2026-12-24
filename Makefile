@@ -156,6 +156,7 @@ install: all
 	done
 	cp machines/*.md $(TARGET)/machines/
 	if [ -d tutorial ]; then cp -r tutorial $(TARGET)/; fi
+	cp README.md LICENSE gpl-3.0.txt CHANGELOG.md keyboard.txt $(TARGET)/
 
 clean:
 	rm -rf obj

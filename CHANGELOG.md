@@ -2,7 +2,7 @@
 
 All the notable changes of em are written here, the most recent first.
 
-## [Unreleased]
+## [1.1] - 2026-12-24
 
 ### Added
 
