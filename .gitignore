@@ -21,3 +21,4 @@ tavdos_en.dsk
 # Windows build (Makefile.win)
 obj-win32/
 win32-em/
+em-*.zip

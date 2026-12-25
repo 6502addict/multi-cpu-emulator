@@ -2,6 +2,18 @@
 
 All the notable changes of em are written here, the most recent first.
 
+## [1.2] - 2026-12-25
+
+### Added
+
+* Windows version (64 bits), built under WSL with `make -f Makefile.win` : see `WINDOWS.md`.
+* A file dropped on the window is typed on the keyboard, line by line, for the program that runs
+  in the machine. The memory images (`.hex` `.ihx` `.s19` `.srec` `.mot` `.bin`) are loaded as
+  before. With Shift held down every file is typed.
+* Files of WozMon lines (`.mon`) are loaded by the command `L` of the monitor.
+* Windows : a right click or Shift + Insert types the text of the clipboard.
+* `mkrelease.sh` builds the Windows package too.
+
 ## [1.1] - 2026-12-24
 
 ### Added

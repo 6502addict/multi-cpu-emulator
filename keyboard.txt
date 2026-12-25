@@ -36,6 +36,10 @@ Keys of the window (both keymaps)
   Shift + Page Up / Down   scroll the history by a page  (see the note below)
   Shift + Home / End       oldest line / back to the live screen
   mouse wheel              scroll the history
+  drop a file              memory images (.hex .s19 .bin ...) are loaded, the other files are typed
+  Shift + drop             the file is typed, whatever its name
+  any key                  stops the typing of a file
+  right click, Shift + Ins type the clipboard (Windows only)
 
 Keymap "azerty"
 ---------------

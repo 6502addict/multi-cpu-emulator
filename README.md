@@ -17,18 +17,30 @@ The [tutorial](tutorial.pdf) shows how to boot each machine.
 
 ## Download
 
-Linux x86_64 binaries (needs libX11) are on the
+Linux x86_64 (needs libX11) and Windows 64 bits binaries are on the
 [releases page](https://github.com/6502addict/multi-cpu-emulator/releases/latest).
 
-    tar -xzf em-1.0-linux-x86_64.tar.gz -C ~
+### Linux
+
+    tar -xzf em-1.2-linux-x86_64.tar.gz -C ~
     ~/em/em apple1
 
 em looks for its files in `~/em`. If you extract it somewhere else, set
 `EMPATH` to that directory:
 
-    tar -xzf em-1.0-linux-x86_64.tar.gz -C /some/dir
+    tar -xzf em-1.2-linux-x86_64.tar.gz -C /some/dir
     export EMPATH=/some/dir/em
     $EMPATH/em apple1
+
+### Windows
+
+Extract `em-1.2-windows-x86_64.zip` anywhere you can write (not under `Program Files`), then in a
+command prompt :
+
+    cd em
+    em apple1
+
+See [WINDOWS.md](WINDOWS.md).
 
 ## Build from the sources
 
@@ -38,6 +50,8 @@ You need a C compiler, make, the X11 headers and the X11 bitmaps
     make install
 
 This builds em and installs it in `~/em` (or in `$EMPATH`).
+
+The Windows version is built under WSL : see [WINDOWS.md](WINDOWS.md).
 
 ## Keyboard
 
