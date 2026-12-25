@@ -21,10 +21,10 @@ var system_selected = 0;
 // the operating systems : the disk image (and its drives) and the ram that each one needs
 // the ram runs from $0000 to $7FFF, "ram" is the second block (the first 32 bytes after the I/O are kept free)
 var systems = {
-    "flex":  { disk: disk_dir + "flex2/6800FLEX.DSK",   ram_first: 0xA000, ram_last: 0xBFFF },
-    "fdos":  { disk: disk_dir + "fdos/FDOSMPS.DSK:0",   ram_first: 0xA000, ram_last: 0xBFFF },
-    "dos68": { disk: "DOS68-v5.1-SS.DSK:0",             ram_first: 0x8020, ram_last: 0xDFFF, boot: "dos68_loader.s19" },
-    "cp68":  { disk: disk_dir + "cp68/CP68.DSK:01",     ram_first: 0xA000, ram_last: 0xDFFF }
+    "flex":  { disk: disk_dir + "flex2/6800FLEX.DSK",         ram_first: 0xA000, ram_last: 0xBFFF },
+    "fdos":  { disk: disk_dir + "fdos/FDOSMPS.DSK:0",         ram_first: 0xA000, ram_last: 0xBFFF },
+    "dos68": { disk: disk_dir + "dos68/DOS68-v5.1-SS.DSK:0",  ram_first: 0x8020, ram_last: 0xDFFF, boot: "dos68_loader.s19" },
+    "cp68":  { disk: disk_dir + "cp68/CP68.DSK:01",           ram_first: 0xA000, ram_last: 0xDFFF }
 };
 // ========================================================================
 
