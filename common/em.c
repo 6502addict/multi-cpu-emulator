@@ -26,7 +26,7 @@
 #include "empath.h"
 
 #define MAX_OPTIONS 32
-#define EM_VERSION "1.0"
+#define EM_VERSION "1.2"
 
 //int break_flag = 0;
 Machine machine;
@@ -308,7 +308,7 @@ main(int argc, char **argv) {
   timer_sa.sa_handler = &timer_device;
   sigaction(SIGALRM, &timer_sa, NULL);
   printf("em %s - multi-processor machine emulator\n", EM_VERSION);
-  printf("(C) Didier Derny 2021-2026 - Didier@aida.org\n");
+  printf("(C) Didier Derny Lapierre 2021-2026 - Didier@aida.org\n");
   printf("\n");
   // em [--mon] [--go] [-option] [-D name=value] config [file]
   //   --mon, --go, --list (-m, -g, -l) are for em itself, any other -name or --name[=value] and
