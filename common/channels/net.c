@@ -467,6 +467,8 @@ channel_open(Channel *channel, const char *options) {
     int             one = 1;
 
     /* 127.0.0.1 or ::1 (the program that runs on the same computer, or under WSL), or any address */
+    if (getenv("EM_LOCAL_ONLY") != NULL)    /* em as a Windows service */
+      net->any = 0;
     memset(&hints, 0, sizeof(hints));
     hints.ai_family   = AF_INET6;
     hints.ai_socktype = SOCK_STREAM;
@@ -485,6 +487,13 @@ channel_open(Channel *channel, const char *options) {
       if (net->any)
         setsockopt(net->listen_fd, IPPROTO_IPV6, IPV6_V6ONLY, (const void *) &zero, sizeof(zero));   /* IPv4 and IPv6 */
     }
+#ifdef _WIN32
+    /* a socket of ::1 does not take 127.0.0.1, that many telnet clients use : IPv4 for localhost */
+    if (!net->any && net->listen_fd >= 0) {
+      close_socket(net->listen_fd);
+      net->listen_fd = -1;
+    }
+#endif
     if (net->listen_fd < 0 || bind(net->listen_fd, result->ai_addr, result->ai_addrlen) != 0 || listen(net->listen_fd, 1) != 0) {
       /* no IPv6 here : IPv4 */
       struct sockaddr_in address;

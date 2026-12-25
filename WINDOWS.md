@@ -30,17 +30,42 @@ back (wheel, scroll bar, Shift + Page Up) and drag and drop of files work the sa
 
 On Windows only : a right click or Shift + Insert types the text of the clipboard.
 
-Without the window, with the serial line on the network :
+Without the window, everything on the network, as under Linux :
 
     em -net altair/altair
 
-Then connect PuTTY (connection type "Telnet") or telnet to `localhost`, port **8001**. Windows may
-ask to let em use the network.
+Then connect PuTTY (connection type "Telnet") or telnet to `localhost` : the monitor is on the port
+**8000**, the serial line of the machine on the port **8001**. Windows may ask to let em use the
+network.
+
+## As a service
+
+In a command prompt opened with "Run as administrator", in the folder of em :
+
+    em --install-service
+    sc start em
+
+Then telnet to `localhost`, port **8000** : the monitor. Choose a machine with :
+
+    machine altair/altair
+
+em starts again for this machine : connect again to the port 8000, and to the port **8001** for the
+serial line. `machine` changes it at any time, `list` shows the machines. A machine can also be given
+at install time : `em --install-service altair/altair`.
+
+The service has no window, and the ports are open to this computer only : the monitor has no
+password and a service has all the rights. What em prints is in `em-service.log`.
+
+    sc stop em
+    sc config em start= auto      (starts with Windows)
+    em --remove-service
+
+The command `x` of the monitor stops the service. Do not move the folder of em without removing the
+service first.
 
 ## Not in this version
 
-- the monitor on the network (port 8000) : it stays in the window of em
-- the command `machine` of the monitor, `--daemon`, `tty:` serial ports
+- the command `machine` of the monitor (but in the service), `--daemon` (see "As a service"), `tty:` serial ports
 - the JavaScript debugger
 
 The plugins are DLL files that keep the extension `.so`, so the scripts of the machines are the

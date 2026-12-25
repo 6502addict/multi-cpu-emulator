@@ -204,7 +204,11 @@ em_switch_machine(const char *line) {
     argv_new[n++] = args[i];
   argv_new[n] = NULL;
 #ifdef _WIN32
-  printf("machine: not available on Windows yet, leave em (X) and start em %s\n", config_name);
+  if (getenv("EM_SUPERVISED") != NULL) {
+    printf("machine: starting %s ... connect again to the monitor\r\n", config_name);
+    WinRestart(line);
+  }
+  printf("machine: only in the service on Windows, leave em (X) and start em %s\n", config_name);
 #else
   stop_service_timer();
   printf("machine: starting %s ...\n", config_name);
@@ -283,6 +287,27 @@ list_configs(const char *machine) {
   return (count > 0) ? 0 : 1;
 }
 
+#ifdef _WIN32
+// before the service is installed : the machine must exist, else the service would not start
+static int
+CheckConfig(int argc, char **argv) {
+  char config[PATH_MAX];
+  int  i;
+
+  for (i = 2; i < argc; i++) {
+    if (strcmp(argv[i], "-D") == 0)
+      i++;
+    else if (argv[i][0] != '-') {
+      if (em_config_path(argv[i], config, sizeof(config)) != NULL && access(config, R_OK) == 0)
+        return 1;
+      fprintf(stderr, "em: no configuration '%s'\n", argv[i]);
+      return 0;
+    }
+  }
+  return 1;                       // no machine : the command "machine" of the monitor chooses one
+}
+#endif
+
 int
 main(int argc, char **argv) {
   duk_context *ctx;
@@ -292,6 +317,14 @@ main(int argc, char **argv) {
   int arg = 1;
   int list = 0;
   int daemon = 0;
+#ifdef _WIN32
+  int service;
+
+  if (argc > 1 && strcmp(argv[1], "--install-service") == 0 && !CheckConfig(argc, argv))
+    return 1;
+  if ((service = WinService(argc, argv)) >= 0)
+    return service;
+#endif
   char monitor_buffer[64];
   const char *monitor_spec;
   char *option_text[MAX_OPTIONS];                 // the options for the script
@@ -362,9 +395,13 @@ main(int argc, char **argv) {
     arg++;
   }
   // no argument, or --list [machine]: the list of the configurations
+#ifdef _WIN32
+  if (getenv("EM_SUPERVISED") != NULL && !list && arg >= argc)
+    daemon = 2;                   // child of the service without machine : as --daemon
+#endif
   if (!daemon && (list || arg >= argc))
     return list_configs((arg < argc) ? argv[arg] : NULL);
-  if (daemon) {
+  if (daemon == 1) {
     Daemonize();
     if (option_count < MAX_OPTIONS) {              // the configurations see -net
       option_key[option_count]   = "net";

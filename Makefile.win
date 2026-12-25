@@ -6,8 +6,7 @@
 # The result is the folder win32-em/ : copy it to Windows and run em.exe from it (without EMPATH,
 # em uses the folder where em.exe is).
 #
-# Not in this version : tty:, --daemon, the command "machine" and the
-# monitor on the network.
+# Not in this version : tty: and --daemon (see --install-service, the command "machine" works there).
 #
 # The plugins keep the extension .so although they are DLL : the scripts of the machines are the
 # same on Linux and Windows.
@@ -25,7 +24,7 @@ PLUGIN   = -Wall -shared -Wl,--export-all-symbols $(CFLAGS)
 PROCDEF  = common/win32/processor.def
 # the functions of em that a plugin calls are in the import library libem.a
 LIBEM    = $(OBJ)/libem.a
-LIBS     = -lws2_32 -lwinmm
+LIBS     = -lws2_32 -lwinmm -ladvapi32
 
 HEADERS  = $(wildcard common/*.h common/js/*.h common/win32/*.h)
 

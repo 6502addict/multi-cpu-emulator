@@ -13,6 +13,7 @@ All the notable changes of em are written here, the most recent first.
 * Files of WozMon lines (`.mon`) are loaded by the command `L` of the monitor.
 * Windows : a right click or Shift + Insert types the text of the clipboard.
 * `mkrelease.sh` builds the Windows package too.
+* Windows : the monitor on the network (`-net`), and em as a service (`--install-service`).
 
 ## [1.1] - 2026-12-24
 

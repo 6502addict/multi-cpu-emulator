@@ -16,6 +16,9 @@
 #include <sys/time.h>
 #include <time.h>
 
+// printf() and fgets() of the monitor on a channel
+#include "stdio_channel.h"
+
 #define bzero(pointer, size) memset((pointer), 0, (size))
 
 int setenv(const char *name, const char *value, int overwrite);
@@ -57,5 +60,12 @@ void WinSleepUntil(const struct timespec *target);
 
 /* a file that cannot be removed while it is loaded */
 void WinRemoveAtExit(const char *path, void *library);
+
+/* --install-service, --remove-service, --service : returns -1 when argv is none of these, else the
+ * exit code */
+int  WinService(int argc, char **argv);
+
+/* command "machine" in the service : em is started again by its father.  Returns when there is none. */
+void WinRestart(const char *line);
 
 #endif

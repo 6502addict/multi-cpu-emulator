@@ -31,6 +31,10 @@ WinStart(void) {
   timeBeginPeriod(1);                        /* Sleep() of 1 ms, for the speed limit */
   SetDefault("HOME",   getenv("USERPROFILE"));
   SetDefault("TMPDIR", getenv("TEMP"));
+  if (getenv("EM_SUPERVISED") != NULL) {   /* child of the service : the log is written at once */
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+  }
   /* without EMPATH, em uses the folder of em.exe if the machines are there (unzip and run) */
   if (getenv("EMPATH") == NULL && GetModuleFileNameA(NULL, folder, sizeof(folder)) > 0 &&
       (slash = strrchr(folder, '\\')) != NULL) {
@@ -320,5 +324,265 @@ int
 munmap(void *memory, size_t length) {
   (void) length;
   free(memory);
+  return 0;
+}
+
+/* ------------------------------------------------------------------------------------------
+ * em as a Windows service (the "daemon" of Windows)
+ *
+ *   em --install-service [config]   (as administrator) creates the service "em"
+ *   em --remove-service             (as administrator) stops and removes it
+ *   sc start em   /  sc stop em     starts and stops it
+ *
+ * The service manager runs "em.exe --service -net [config]".  This process is only the father : it
+ * starts em again as a child, "em.exe -net [config]", and waits.  Windows has no exec that keeps the
+ * process, so the command "machine" of the monitor writes what was typed in em-machine.txt and ends
+ * the child with the code EM_RESTART : the father starts a new child for this machine.
+ *
+ * A service has no window : the monitor is on the port 8000 and the serial line on the port 8001,
+ * for this computer only (the monitor has no password and a service has all the rights).  What em
+ * prints is in em-service.log, in the folder of em.exe.
+ * ------------------------------------------------------------------------------------------ */
+
+#define SERVICE_NAME "em"
+#define EM_RESTART   42
+#define COMMAND_MAX  2048
+
+static SERVICE_STATUS_HANDLE service_handle;
+static SERVICE_STATUS        service_status;
+static HANDLE                service_stop;       /* set by "sc stop" */
+static int                   service_argc;
+static char                **service_argv;
+
+static void
+ServiceState(DWORD state) {
+  service_status.dwServiceType      = SERVICE_WIN32_OWN_PROCESS;
+  service_status.dwCurrentState     = state;
+  service_status.dwControlsAccepted = (state == SERVICE_RUNNING) ? SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN : 0;
+  SetServiceStatus(service_handle, &service_status);
+}
+
+static void WINAPI
+ServiceControl(DWORD control) {
+  if (control == SERVICE_CONTROL_STOP || control == SERVICE_CONTROL_SHUTDOWN) {
+    ServiceState(SERVICE_STOP_PENDING);
+    SetEvent(service_stop);
+  } else
+    SetServiceStatus(service_handle, &service_status);
+}
+
+/* "em.exe" -net option ... : returns 0 when it does not fit */
+static int
+BuildCommand(char *command, size_t size, const char *program, const char *mode, int argc, char **argv) {
+  size_t used = (size_t) snprintf(command, size, "\"%s\" %s", program, mode);
+  int    i;
+
+  for (i = 0; i < argc && used < size; i++)
+    used += (size_t) snprintf(command + used, size - used, " \"%s\"", argv[i]);
+  return used < size;
+}
+
+/* the line of the command "machine", written by the child : returns 0 if there is none */
+static int
+ReadRequest(const char *path, char *line, int size) {
+  FILE *file = fopen(path, "r");
+  int   found;
+
+  if (file == NULL)
+    return 0;
+  found = fgets(line, size, file) != NULL;
+  fclose(file);
+  DeleteFileA(path);
+  if (found)
+    line[strcspn(line, "\r\n")] = '\0';
+  return found;
+}
+
+/* starts the child and waits : returns its exit code, or -1 when the service must stop */
+static int
+RunChild(char *command, HANDLE job, HANDLE input, HANDLE log) {
+  STARTUPINFOA        startup;
+  PROCESS_INFORMATION child;
+  HANDLE              waited[2];
+  DWORD               code = 1;
+  int                 stopped;
+
+  memset(&startup, 0, sizeof(startup));
+  startup.cb         = sizeof(startup);
+  startup.dwFlags    = STARTF_USESTDHANDLES;
+  startup.hStdInput  = input;
+  startup.hStdOutput = log;
+  startup.hStdError  = log;
+  if (!CreateProcessA(NULL, command, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
+                      NULL, NULL, &startup, &child))
+    return 1;
+  AssignProcessToJobObject(job, child.hProcess);     /* the child does not survive its father */
+  ResumeThread(child.hThread);
+  waited[0] = service_stop;
+  waited[1] = child.hProcess;
+  stopped = WaitForMultipleObjects(2, waited, FALSE, INFINITE) == WAIT_OBJECT_0;
+  if (stopped) {
+    TerminateProcess(child.hProcess, 0);             /* em writes the disks at once : nothing is left to save */
+    WaitForSingleObject(child.hProcess, 5000);
+  } else
+    GetExitCodeProcess(child.hProcess, &code);
+  CloseHandle(child.hThread);
+  CloseHandle(child.hProcess);
+  return stopped ? -1 : (int) code;
+}
+
+static int
+Supervise(void) {
+  char                                 program[MAX_PATH], request[MAX_PATH];
+  char                                 command[COMMAND_MAX], line[1024];
+  char                                *slash;
+  SECURITY_ATTRIBUTES                  inherit = { sizeof(SECURITY_ATTRIBUTES), NULL, TRUE };
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit;
+  HANDLE                               job, input, log;
+  int                                  code;
+
+  /* a service starts in the folder of Windows : go to the folder of em.exe */
+  if (GetModuleFileNameA(NULL, program, sizeof(program)) == 0 || (slash = strrchr(program, '\\')) == NULL)
+    return 1;
+  snprintf(request, sizeof(request), "%.*s\\em-machine.txt", (int) (slash - program), program);
+  *slash = '\0';
+  SetCurrentDirectoryA(program);
+  *slash = '\\';
+  input = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, NULL);
+  log   = CreateFileA("em-service.log", GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, 0, NULL);
+  job   = CreateJobObjectA(NULL, NULL);
+  memset(&limit, 0, sizeof(limit));
+  limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+  SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limit, sizeof(limit));
+  _putenv_s("EM_LOCAL_ONLY", "1");                   /* channels/net.c : this computer only */
+  _putenv_s("EM_SUPERVISED", request);               /* em.c : the command "machine" */
+  DeleteFileA(request);
+  /* argv : em.exe --service -net [option ...] [config] */
+  if (!BuildCommand(command, sizeof(command), program, "", service_argc - 2, service_argv + 2))
+    return 1;
+  while ((code = RunChild(command, job, input, log)) == EM_RESTART && ReadRequest(request, line, sizeof(line))) {
+    if ((size_t) snprintf(command, sizeof(command), "\"%s\" -net %s", program, line) >= sizeof(command))
+      return 1;
+  }
+  return (code < 0) ? 0 : code;
+}
+
+static void WINAPI
+ServiceStart(DWORD argc, LPSTR *argv) {
+  (void) argc;
+  (void) argv;
+  service_handle = RegisterServiceCtrlHandlerA(SERVICE_NAME, ServiceControl);
+  if (service_handle == 0)
+    return;
+  service_stop = CreateEventA(NULL, TRUE, FALSE, NULL);
+  ServiceState(SERVICE_RUNNING);
+  service_status.dwWin32ExitCode = (Supervise() == 0) ? NO_ERROR : ERROR_PROCESS_ABORTED;
+  ServiceState(SERVICE_STOPPED);
+}
+
+/* the command "machine" in the child of the service : does not return when em has a father */
+void
+WinRestart(const char *line) {
+  const char *request = getenv("EM_SUPERVISED");
+  FILE       *file;
+
+  if (request == NULL || (file = fopen(request, "w")) == NULL)
+    return;
+  while (*line == ' ' || *line == '\t')
+    line++;
+  fprintf(file, "%s\n", line);
+  fclose(file);
+  Sleep(200);                                        /* the last message of the monitor leaves */
+  exit(EM_RESTART);
+}
+
+static void
+ServiceError(const char *what) {
+  DWORD error = GetLastError();
+
+  fprintf(stderr, "em: %s (Windows error %lu)\n", what, error);
+  if (error == ERROR_ACCESS_DENIED)
+    fprintf(stderr, "em: open the command prompt with \"Run as administrator\"\n");
+}
+
+/* "em.exe" --service -net option ... config */
+static int
+ServiceInstall(int argc, char **argv) {
+  SC_HANDLE manager, service;
+  char      program[MAX_PATH];
+  char      command[COMMAND_MAX];
+
+  if (GetModuleFileNameA(NULL, program, sizeof(program)) == 0)
+    return 1;
+  if (!BuildCommand(command, sizeof(command), program, "--service -net", argc - 2, argv + 2)) {
+    fprintf(stderr, "em: the command line of the service is too long\n");
+    return 1;
+  }
+  if ((manager = OpenSCManagerA(NULL, NULL, SC_MANAGER_CREATE_SERVICE)) == NULL) {
+    ServiceError("cannot open the service manager");
+    return 1;
+  }
+  service = CreateServiceA(manager, SERVICE_NAME, "em multi-processor emulator", SERVICE_ALL_ACCESS,
+                           SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL,
+                           command, NULL, NULL, NULL, NULL, NULL);
+  if (service == NULL) {
+    ServiceError("cannot create the service (remove the old one with --remove-service)");
+    CloseServiceHandle(manager);
+    return 1;
+  }
+  fprintf(stdout, "service \"em\" installed : %s\n"
+                  "  sc start em              starts it, then telnet to localhost 8000 (monitor) and 8001\n"
+                  "  sc stop em               stops it\n"
+                  "  sc config em start= auto starts it with Windows\n", command);
+  CloseServiceHandle(service);
+  CloseServiceHandle(manager);
+  return 0;
+}
+
+static int
+ServiceRemove(void) {
+  SC_HANDLE      manager, service;
+  SERVICE_STATUS status;
+  int            result = 1;
+
+  if ((manager = OpenSCManagerA(NULL, NULL, SC_MANAGER_CONNECT)) == NULL) {
+    ServiceError("cannot open the service manager");
+    return 1;
+  }
+  if ((service = OpenServiceA(manager, SERVICE_NAME, SERVICE_STOP | DELETE)) == NULL)
+    ServiceError("cannot open the service \"em\"");
+  else {
+    ControlService(service, SERVICE_CONTROL_STOP, &status);     /* fails when it is not running */
+    if (DeleteService(service)) {
+      fprintf(stdout, "service \"em\" removed\n");
+      result = 0;
+    } else
+      ServiceError("cannot remove the service");
+    CloseServiceHandle(service);
+  }
+  CloseServiceHandle(manager);
+  return result;
+}
+
+int
+WinService(int argc, char **argv) {
+  static char          name[] = SERVICE_NAME;
+  SERVICE_TABLE_ENTRYA table[] = { { name, ServiceStart }, { NULL, NULL } };
+
+  if (argc < 2)
+    return -1;
+  if (strcmp(argv[1], "--install-service") == 0)
+    return ServiceInstall(argc, argv);
+  if (strcmp(argv[1], "--remove-service") == 0)
+    return ServiceRemove();
+  if (strcmp(argv[1], "--service") != 0)
+    return -1;
+  /* run by the service manager */
+  service_argc = argc;
+  service_argv = argv;
+  if (!StartServiceCtrlDispatcherA(table)) {
+    ServiceError("--service is for the service manager, use --install-service");
+    return 1;
+  }
   return 0;
 }

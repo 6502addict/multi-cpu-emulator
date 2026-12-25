@@ -6,6 +6,9 @@
  *
  *   monitor.attach("net:8000:any")      in the script, or monitor.attach("console") : the terminal
  *
+ * Windows has no such streams : there printf() and fgets() are replaced by functions of this file
+ * (see win32/stdio_channel.h).
+ *
  * The output : a new line is sent as CR LF.
  * The input  : the monitor is the "echo" of a telnet client (the channel says WILL ECHO), so the
  *              characters are echoed here, Backspace/Delete work, and the line is given to the
@@ -17,6 +20,7 @@
  */
 #define _GNU_SOURCE
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +34,13 @@
 #define PENDING_SIZE 256
 
 static Channel      *channel = NULL;
+// Windows has no fopencookie() : printf() and fgets() come here (EM_OWN_STDIO : to try it on Linux)
+#if defined(_WIN32) || defined(EM_OWN_STDIO)
+#define OWN_STDIO 1
+#else
+#define OWN_STDIO 0
+#endif
+
 static int         (*is_connected)(Channel *) = NULL;   // net channel only : somebody is connected
 #ifndef _WIN32
 static int         (*detach_sockets)(Channel *, int *, int *) = NULL;
@@ -52,10 +63,9 @@ SendString(const char *text) {
     Send((unsigned char) *text++);
 }
 
-#ifndef _WIN32                          // fopencookie() is only in Linux
-// stdout : what the monitor prints goes to the channel
-static ssize_t
-CookieWrite(void *cookie, const char *buffer, size_t size) {
+// what the monitor prints goes to the channel
+static void
+SendText(const char *buffer, size_t size) {
   size_t i;
 
   for (i = 0; i < size; i++) {
@@ -63,7 +73,6 @@ CookieWrite(void *cookie, const char *buffer, size_t size) {
       Send('\r');
     Send((unsigned char) buffer[i]);
   }
-  return (ssize_t) size;
 }
 
 // the next character typed by the user : a pending one first, then wait for one
@@ -89,9 +98,10 @@ NextChar(void) {
   }
 }
 
-// stdin : one line is given at a time, with the echo and the editing of the line
-static ssize_t
-CookieRead(void *cookie, char *buffer, size_t size) {
+// one line typed by the user, with the echo and the editing of the line.  The buffer gets the new
+// line, not the final 0.  Returns the number of characters.
+static size_t
+ReadLine(char *buffer, size_t size) {
   size_t        length = 0;
   unsigned char c;
 
@@ -104,7 +114,7 @@ CookieRead(void *cookie, char *buffer, size_t size) {
     if (c == '\r' || c == '\n') {
       SendString("\r\n");
       buffer[length++] = '\n';
-      return (ssize_t) length;
+      return length;
     }
     if (c == 0x08 || c == 0x7F) {                       // Backspace, Delete
       if (length > 0) {
@@ -127,16 +137,98 @@ CookieRead(void *cookie, char *buffer, size_t size) {
   }
 }
 
+#if !OWN_STDIO
+// Linux : stdin and stdout are replaced by two streams that call us
+static ssize_t
+CookieWrite(void *cookie, const char *buffer, size_t size) {
+  SendText(buffer, size);
+  return (ssize_t) size;
+}
+
+static ssize_t
+CookieRead(void *cookie, char *buffer, size_t size) {
+  return (ssize_t) ReadLine(buffer, size);
+}
+
 static cookie_io_functions_t input_functions  = { CookieRead, NULL, NULL, NULL };
 static cookie_io_functions_t output_functions = { NULL, CookieWrite, NULL, NULL };
 
-/* ------------------------------------------------------------------------------------------ */
+#else
+// Windows : the functions that win32/stdio_channel.h puts in place of those of the C library
+#undef printf
+#undef puts
+#undef putchar
+#undef fgets
 
+// 1 while we are sending : a message of the channel itself stays in the window of em
+static int sending = 0;
 
-// "console" (or nothing) : the monitor stays on the terminal of em.
-// The monitor is on its channel before the machine is built, so that it can be reached from the start;
-// the machine runs by itself (monitor.start()), Ctrl-C on the channel gives the prompt.
-// A second call (the script of the machine, after em did it) does nothing.
+static void
+Output(const char *text, size_t length) {
+  if (channel == NULL || sending) {
+    fwrite(text, 1, length, stdout);
+    return;
+  }
+  sending = 1;
+  SendText(text, length);
+  sending = 0;
+}
+
+int
+EmPrintf(const char *format, ...) {
+  char    text[1024];
+  va_list arguments;
+  int     length;
+
+  va_start(arguments, format);
+  length = vsnprintf(text, sizeof(text), format, arguments);
+  va_end(arguments);
+  if (length >= (int) sizeof(text))
+    length = sizeof(text) - 1;
+  if (length > 0)
+    Output(text, length);
+  return length;
+}
+
+int
+EmFprintf(FILE *file, const char *format, ...) {
+  char    text[1024];
+  va_list arguments;
+  int     length;
+
+  va_start(arguments, format);
+  if (file != stdout)
+    length = vfprintf(file, format, arguments);
+  else if ((length = vsnprintf(text, sizeof(text), format, arguments)) > 0)
+    Output(text, (length < (int) sizeof(text)) ? (size_t) length : sizeof(text) - 1);
+  va_end(arguments);
+  return length;
+}
+
+int
+EmPuts(const char *text) {
+  Output(text, strlen(text));
+  Output("\n", 1);
+  return 0;
+}
+
+int
+EmPutchar(int c) {
+  char byte = (char) c;
+
+  Output(&byte, 1);
+  return c;
+}
+
+char *
+EmFgets(char *buffer, int size, FILE *file) {
+  if (file != stdin || channel == NULL)
+    return fgets(buffer, size, file);
+  if (size < 3)
+    return NULL;
+  buffer[ReadLine(buffer, (size_t) size)] = '\0';
+  return buffer;
+}
 #endif
 
 // adds text at the end of buffer, if it fits
@@ -148,27 +240,8 @@ AppendText(char *buffer, size_t size, const char *text) {
     strcpy(buffer + used, text);
 }
 
-#ifdef _WIN32
-// The monitor on a channel is not written yet for Windows : it stays in the window of em.
 int
 MonitorAttach(Machine *machine, const char *spec) {
-  static int told = 0;
-
-  if (spec != NULL && spec[0] != '\0' && strcmp(spec, "console") != 0 && !told) {
-    printf("monitor: the monitor on '%s' is not available on Windows yet, it stays in this window\n", spec);
-    told = 1;
-  }
-  return 0;
-}
-
-int
-MonitorChannelKeep(void) {
-  return 0;
-}
-#else
-int
-MonitorAttach(Machine *machine, const char *spec) {
-  FILE       *in, *out;
   char        full[1024];                 // the specification, with what is added for a net channel
   char        tail[48];
   const char *adopted;
@@ -197,24 +270,37 @@ MonitorAttach(Machine *machine, const char *spec) {
     return -1;
   if (channel->library != NULL) {
     is_connected   = dlsym(channel->library, "net_is_connected");
+#ifndef _WIN32
     detach_sockets = dlsym(channel->library, "net_detach");
+#endif
   }
-  in  = fopencookie(NULL, "r", input_functions);
-  out = fopencookie(NULL, "w", output_functions);
-  if (in == NULL || out == NULL) {
-    fprintf(stderr, "monitor: cannot use the channel '%s'\n", spec);
-    return -1;
+#if !OWN_STDIO
+  {
+    FILE *in  = fopencookie(NULL, "r", input_functions);
+    FILE *out = fopencookie(NULL, "w", output_functions);
+
+    if (in == NULL || out == NULL) {
+      fprintf(stderr, "monitor: cannot use the channel '%s'\n", spec);
+      return -1;
+    }
+    setvbuf(in,  NULL, _IOFBF, 1024);        // read() is asked for a block: it must not be 1 byte
+    setvbuf(out, NULL, _IOLBF, 0);
+    stdin  = in;
+    stdout = out;
   }
-  setvbuf(in,  NULL, _IOFBF, 1024);          // read() is asked for a block: it must not be 1 byte
-  setvbuf(out, NULL, _IOLBF, 0);
-  stdin  = in;
-  stdout = out;
+#endif
   return 0;
 }
 
 // Before an exec of em (command "machine") : the listening socket and the connection of the monitor
 // stay open, the new em gets their numbers in the environment.  Everything else is closed by the exec.
 // Returns 1 if there is a session to keep.
+#ifdef _WIN32                        // the command "machine" is not available on Windows
+int
+MonitorChannelKeep(void) {
+  return 0;
+}
+#else
 int
 MonitorChannelKeep(void) {
   int  listen_fd = -1, fd = -1, i;
