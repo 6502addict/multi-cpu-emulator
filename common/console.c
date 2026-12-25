@@ -66,6 +66,9 @@ ConsoleAttach(Machine *machine, const char *consolename, const ConsoleOptions *o
     return -1;
   if ((library = dlopen(path, RTLD_NOW)) == NULL) {
     printf("dlopen failed %s, %s\n", path, dlerror());
+#ifdef _WIN32
+    printf("there is no window on Windows yet : start em with -net and connect to the network port\n");
+#endif
     return -1;
   }
   if ((consoleopen = dlsym(library, "console_open")) != NULL) {

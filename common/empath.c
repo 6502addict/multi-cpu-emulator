@@ -50,6 +50,11 @@ em_target(void) {
 
 int
 em_is_explicit(const char *name) {
+#ifdef _WIN32
+  if (name[0] == '\\' || (name[0] != '\0' && name[1] == ':') ||
+      strncmp(name, ".\\", 2) == 0 || strncmp(name, "..\\", 3) == 0)
+    return 1;
+#endif
   return name[0] == '/' ||
          strncmp(name, "./",  2) == 0 ||
          strncmp(name, "../", 3) == 0;
@@ -212,6 +217,18 @@ em_config_path(const char *name, char *buf, size_t size) {
 
   if (name == NULL || buf == NULL || size == 0)
     return NULL;
+#ifdef _WIN32
+  {
+    static char slashes[PATH_MAX];                 // the same name with / only
+    char       *c;
+
+    snprintf(slashes, sizeof(slashes), "%s", name);
+    for (c = slashes; *c != '\0'; c++)
+      if (*c == '\\')
+        *c = '/';
+    name = slashes;
+  }
+#endif
   length    = strlen(name);
   extension = (length >= 3 && strcmp(name + length - 3, ".js") == 0) ? "" : ".js";
   slash     = strchr(name, '/');

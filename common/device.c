@@ -57,7 +57,11 @@ OpenPrivateCopy(const char *path) {
   close(from);
   close(to);
   library = dlopen(copy, RTLD_NOW);
+#ifdef _WIN32
+  WinRemoveAtExit(copy, library);          // a loaded file cannot be removed : done when em ends
+#else
   unlink(copy);
+#endif
   return library;
 }
 

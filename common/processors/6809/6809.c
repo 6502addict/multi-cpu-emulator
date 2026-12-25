@@ -1126,7 +1126,7 @@ dasm(Machine *machine, uint16_t addr, uint8_t trace) {
   sprintf(text, "%-4s %s", o->name, opnd);
   printf("%04X:%c %-15s %-22s", addr, machine->breakpoints[addr] ? '*' : ' ', bytes, text);
   if (trace) {
-    printf(" PC=%04X%c A=%02X B=%02X X=%04X Y=%04X U=%04X S=%04X DP=%02X CC=%c%c%c%c%c%c%c%c %d %ld",
+    printf(" PC=%04X%c A=%02X B=%02X X=%04X Y=%04X U=%04X S=%04X DP=%02X CC=%c%c%c%c%c%c%c%c %d %llu",
            cpu->PC,
            machine->breakpoints[cpu->PC] ? '*' : ' ',
            cpu->A, cpu->B, cpu->X, cpu->Y, cpu->U, cpu->S, cpu->DP,
@@ -1134,7 +1134,7 @@ dasm(Machine *machine, uint16_t addr, uint8_t trace) {
            cpu->CC.f.I ? 'I' : '-', cpu->CC.f.N ? 'N' : '-', cpu->CC.f.Z ? 'Z' : '-',
            cpu->CC.f.V ? 'V' : '-', cpu->CC.f.C ? 'C' : '-',
            machine->ticks,
-           machine->clocks);
+           (unsigned long long) machine->clocks);
   }
   printf("\n");
   return len;
@@ -1145,7 +1145,7 @@ regs(Machine *machine) {
   CPU6809 *cpu = machine->cpu;
 
   printf(" PC   A  B  X    Y    U    S    DP EFHINZVC\n");
-  printf("%04X%c %02X %02X %04X %04X %04X %04X %02X %c%c%c%c%c%c%c%c %d %ld\n",
+  printf("%04X%c %02X %02X %04X %04X %04X %04X %02X %c%c%c%c%c%c%c%c %d %llu\n",
          cpu->PC,
          machine->breakpoints[cpu->PC] ? '*' : ' ',
          cpu->A, cpu->B, cpu->X, cpu->Y, cpu->U, cpu->S, cpu->DP,
@@ -1153,7 +1153,7 @@ regs(Machine *machine) {
          cpu->CC.f.I ? 'I' : '-', cpu->CC.f.N ? 'N' : '-', cpu->CC.f.Z ? 'Z' : '-',
          cpu->CC.f.V ? 'V' : '-', cpu->CC.f.C ? 'C' : '-',
          machine->ticks,
-         machine->clocks);
+         (unsigned long long) machine->clocks);
 }
 
 static void

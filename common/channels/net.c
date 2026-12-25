@@ -32,13 +32,32 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <time.h>
-#include <poll.h>
 #include <sys/types.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#define MSG_NOSIGNAL        0
+#define poll                WSAPoll
+#define close_socket(fd)    closesocket(fd)
+#define socket_error()      WSAGetLastError()
+#define WOULD_BLOCK(error)  ((error) == WSAEWOULDBLOCK)
+#define INTERRUPTED(error)  ((error) == WSAEINTR)
+// SO_REUSEADDR on Windows would let a second em take the port of the first one
+#define reuse_address(fd, one)  ((void) (one))
+#else
+#include <poll.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#define close_socket(fd)    close(fd)
+#define socket_error()      errno
+#define WOULD_BLOCK(error)  ((error) == EAGAIN || (error) == EWOULDBLOCK)
+#define INTERRUPTED(error)  ((error) == EINTR)
+#define reuse_address(fd, one)  setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &(one), sizeof(one))
+#endif
 
 #include "machine.h"
 
@@ -90,7 +109,13 @@ static void  net_close(Channel *);
 
 static void
 set_nonblocking(int fd) {
+#ifdef _WIN32
+  u_long on = 1;
+
+  ioctlsocket(fd, FIONBIO, &on);
+#else
   fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+#endif
 }
 
 static void
@@ -99,18 +124,18 @@ send_bytes(Net *net, const unsigned char *bytes, int count) {
   int result;
 
   while (sent < count && net->fd >= 0) {
-    result = send(net->fd, bytes + sent, (size_t) (count - sent), MSG_NOSIGNAL);
+    result = send(net->fd, (const void *) (bytes + sent), (size_t) (count - sent), MSG_NOSIGNAL);
     if (result > 0) {
       sent += result;
-    } else if (result < 0 && errno == EINTR) {
+    } else if (result < 0 && INTERRUPTED(socket_error())) {
       continue;
-    } else if (result < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+    } else if (result < 0 && WOULD_BLOCK(socket_error())) {
       struct pollfd waiting = { net->fd, POLLOUT, 0 };
 
       if (poll(&waiting, 1, 50) <= 0)
         return;                         /* the program does not read : the characters are lost */
     } else {
-      close(net->fd);
+      close_socket(net->fd);
       net->fd = -1;
       printf("net: connection closed\n");
       return;
@@ -127,7 +152,7 @@ connected(Net *net, int fd, int greeting) {
   set_nonblocking(fd);
   {
     int one = 1;
-    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const void *) &one, sizeof(one));
   }
   if (net->telnet && greeting) {
     static const unsigned char greeting_bytes[] = { IAC, WILL, OPT_ECHO, IAC, WILL, OPT_SGA };
@@ -238,7 +263,7 @@ try_connect(Net *net) {
     printf("net: connected to %s:%d\n", net->host, net->port);
     connected(net, fd, 1);
   } else if (fd >= 0) {
-    close(fd);
+    close_socket(fd);
   }
   freeaddrinfo(result);
 }
@@ -269,12 +294,12 @@ poll_net(Net *net) {
   }
   if (net->count > 0)
     return;
-  result = recv(net->fd, buffer, sizeof(buffer), 0);
+  result = recv(net->fd, (void *) buffer, sizeof(buffer), 0);
   if (result > 0) {
     for (i = 0; i < result; i++)
       parse(net, buffer[i]);
-  } else if (result == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
-    close(net->fd);
+  } else if (result == 0 || (!WOULD_BLOCK(socket_error()) && !INTERRUPTED(socket_error()))) {
+    close_socket(net->fd);
     net->fd = -1;
     printf("net: connection closed\n");
   }
@@ -354,9 +379,9 @@ net_close(Channel *channel) {
   Net *net = channel->data;
 
   if (net->fd >= 0)
-    close(net->fd);
+    close_socket(net->fd);
   if (net->listen_fd >= 0)
-    close(net->listen_fd);
+    close_socket(net->listen_fd);
   free(net);
 }
 
@@ -378,6 +403,14 @@ channel_open(Channel *channel, const char *options) {
   Net   *net;
   int    first = 1;
 
+#ifdef _WIN32
+  {
+    WSADATA data;                                    // Winsock must be started (once per channel is fine)
+
+    if (WSAStartup(MAKEWORD(2, 2), &data) != 0)
+      return -1;
+  }
+#endif
   net = calloc(1, sizeof(Net));
   if (net == NULL)
     return -1;
@@ -448,27 +481,27 @@ channel_open(Channel *channel, const char *options) {
     if (net->listen_fd >= 0) {
       int zero = 0;
 
-      setsockopt(net->listen_fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+      reuse_address(net->listen_fd, one);
       if (net->any)
-        setsockopt(net->listen_fd, IPPROTO_IPV6, IPV6_V6ONLY, &zero, sizeof(zero));   /* IPv4 and IPv6 */
+        setsockopt(net->listen_fd, IPPROTO_IPV6, IPV6_V6ONLY, (const void *) &zero, sizeof(zero));   /* IPv4 and IPv6 */
     }
     if (net->listen_fd < 0 || bind(net->listen_fd, result->ai_addr, result->ai_addrlen) != 0 || listen(net->listen_fd, 1) != 0) {
       /* no IPv6 here : IPv4 */
       struct sockaddr_in address;
 
       if (net->listen_fd >= 0)
-        close(net->listen_fd);
+        close_socket(net->listen_fd);
       net->listen_fd = socket(AF_INET, SOCK_STREAM, 0);
       memset(&address, 0, sizeof(address));
       address.sin_family      = AF_INET;
       address.sin_port        = htons((uint16_t) net->port);
       address.sin_addr.s_addr = htonl(net->any ? INADDR_ANY : INADDR_LOOPBACK);
-      setsockopt(net->listen_fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+      reuse_address(net->listen_fd, one);
       if (net->listen_fd < 0 || bind(net->listen_fd, (struct sockaddr *) &address, sizeof(address)) != 0 ||
           listen(net->listen_fd, 1) != 0) {
-        printf("net: port %d: %s\n", net->port, strerror(errno));
+        printf("net: port %d is not available (error %d)\n", net->port, (int) socket_error());
         if (net->listen_fd >= 0)
-          close(net->listen_fd);
+          close_socket(net->listen_fd);
         freeaddrinfo(result);
         free(net);
         return -1;

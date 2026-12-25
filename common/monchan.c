@@ -31,11 +31,13 @@
 
 static Channel      *channel = NULL;
 static int         (*is_connected)(Channel *) = NULL;   // net channel only : somebody is connected
+#ifndef _WIN32
 static int         (*detach_sockets)(Channel *, int *, int *) = NULL;
+#endif
 static unsigned char pending[PENDING_SIZE];     // typed while the machine was running
 static int           pending_head, pending_count;
 static int           known_connected    = 0;      // somebody was connected the last time we looked
-static int           waiting_connection = 0;      // the prompt was shown while nobody was connected
+static int           waiting_connection __attribute__((unused)) = 0;      // the prompt was shown while nobody was connected
 
 /* ------------------------------------------------------------------------------------------ */
 
@@ -50,6 +52,7 @@ SendString(const char *text) {
     Send((unsigned char) *text++);
 }
 
+#ifndef _WIN32                          // fopencookie() is only in Linux
 // stdout : what the monitor prints goes to the channel
 static ssize_t
 CookieWrite(void *cookie, const char *buffer, size_t size) {
@@ -129,12 +132,15 @@ static cookie_io_functions_t output_functions = { NULL, CookieWrite, NULL, NULL 
 
 /* ------------------------------------------------------------------------------------------ */
 
+
 // "console" (or nothing) : the monitor stays on the terminal of em.
 // The monitor is on its channel before the machine is built, so that it can be reached from the start;
 // the machine runs by itself (monitor.start()), Ctrl-C on the channel gives the prompt.
 // A second call (the script of the machine, after em did it) does nothing.
+#endif
+
 // adds text at the end of buffer, if it fits
-static void
+static void __attribute__((unused))
 AppendText(char *buffer, size_t size, const char *text) {
   size_t used = strlen(buffer);
 
@@ -142,6 +148,24 @@ AppendText(char *buffer, size_t size, const char *text) {
     strcpy(buffer + used, text);
 }
 
+#ifdef _WIN32
+// The monitor on a channel is not written yet for Windows : it stays in the window of em.
+int
+MonitorAttach(Machine *machine, const char *spec) {
+  static int told = 0;
+
+  if (spec != NULL && spec[0] != '\0' && strcmp(spec, "console") != 0 && !told) {
+    printf("monitor: the monitor on '%s' is not available on Windows yet, it stays in this window\n", spec);
+    told = 1;
+  }
+  return 0;
+}
+
+int
+MonitorChannelKeep(void) {
+  return 0;
+}
+#else
 int
 MonitorAttach(Machine *machine, const char *spec) {
   FILE       *in, *out;
@@ -212,6 +236,7 @@ MonitorChannelKeep(void) {
   setenv("EM_MONITOR_FDS", text, 1);
   return 1;
 }
+#endif
 
 /* ------------------------------------------------------------------------------------------
  * the network ports of the serial lines : the monitor has the first one (8000)

@@ -1,0 +1,126 @@
+# Makefile.win : em for Windows 64 bits, with the mingw-w64 compiler
+#
+#   under WSL or Linux :   make -f Makefile.win
+#   the compiler can be changed :   make -f Makefile.win CC=x86_64-w64-mingw32-gcc AR=x86_64-w64-mingw32-ar
+#
+# The result is the folder win32-em/ : copy it to Windows and run em.exe from it (without EMPATH,
+# em uses the folder where em.exe is).
+#
+# Not in this version : the window (std_console), tty:, --daemon, the command "machine" and the
+# monitor on the network.  A machine is used with its serial line on the network :
+#   em -net altair/altair          then PuTTY or telnet on the port 8001
+#
+# The plugins keep the extension .so although they are DLL : the scripts of the machines are the
+# same on Linux and Windows.
+
+CC       = x86_64-w64-mingw32-gcc
+AR       = x86_64-w64-mingw32-ar
+DIST     = win32-em
+OBJ      = obj-win32
+
+CFLAGS   = -O3 -fno-strict-aliasing -fomit-frame-pointer -D__USE_MINGW_ANSI_STDIO=1 \
+           -Icommon/win32/include -Icommon -include common/win32/win32.h
+PLUGIN   = -Wall -shared -Wl,--export-all-symbols $(CFLAGS)
+# ProcessorInit is also the name of a function of em : the linker would not export the one of the
+# processor without this file
+PROCDEF  = common/win32/processor.def
+# the functions of em that a plugin calls are in the import library libem.a
+LIBEM    = $(OBJ)/libem.a
+LIBS     = -lws2_32 -lwinmm
+
+HEADERS  = $(wildcard common/*.h common/js/*.h common/win32/*.h)
+
+.PHONY: all clean
+
+all: $(DIST)/em.exe devices channels mmus processors files
+
+# ---------------------------------------------------------------------------------------------
+# the program.  duktape and the javascript bindings are in em.exe (libjs.so on Linux)
+# ---------------------------------------------------------------------------------------------
+CORE     = em empath mmu processor monitor device console sysdep s19 ihex channel monchan
+JS       = js jsprocessor jsdevice jsmmu jsconsole jsmonitor duktape duk_module_duktape
+OBJS     = $(addprefix $(OBJ)/,$(addsuffix .o,$(CORE) $(JS)) win32.o)
+
+$(OBJ)/%.o: common/%.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) -Wall $(CFLAGS) -c -o $@ $<
+
+$(OBJ)/%.o: common/js/%.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+# win32.c is the only one that sees <windows.h> and not win32.h first
+$(OBJ)/win32.o: common/win32/win32.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) -Wall -O2 -D__USE_MINGW_ANSI_STDIO=1 -Icommon/win32/include -include common/win32/win32.h -c -o $@ $<
+
+$(DIST)/em.exe $(LIBEM) &: $(OBJS)
+	@mkdir -p $(DIST)
+	$(CC) -static -o $(DIST)/em.exe $(OBJS) -Wl,--export-all-symbols,--out-implib,$(LIBEM) $(LIBS)
+
+# ---------------------------------------------------------------------------------------------
+# plugins
+# ---------------------------------------------------------------------------------------------
+COMMON_DEVICES  = $(patsubst common/devices/%.c,$(DIST)/common/devices/%.so,$(wildcard common/devices/*.c))
+MACHINE_DEVICES = $(patsubst machines/%.c,$(DIST)/machines/%.so,$(wildcard machines/*/devices/*.c))
+CHANNELS        = $(addprefix $(DIST)/common/channels/,file.so net.so)
+MMUS            = $(addprefix $(DIST)/common/mmu/,flat.so dat.so tavernier_mmu.so)
+PROCESSORS      = 6502 65c02 6800 6809 ins8060 cpu8 8080 8085 2650
+PROCESSORS_DIR  = $(DIST)/common/processors
+
+devices:    $(COMMON_DEVICES) $(MACHINE_DEVICES)
+channels:   $(CHANNELS)
+mmus:       $(MMUS)
+processors: $(addprefix $(PROCESSORS_DIR)/,$(addsuffix .so,$(PROCESSORS) R65c02 W65c02))
+
+define BUILD_PLUGIN
+	@mkdir -p $(@D)
+	$(CC) $(PLUGIN) -static -o $@ $< $(LIBEM) $(LIBS)
+endef
+
+$(DIST)/common/devices/%.so: common/devices/%.c $(HEADERS) $(LIBEM)
+	$(BUILD_PLUGIN)
+
+$(DIST)/machines/%.so: machines/%.c $(HEADERS) $(LIBEM)
+	$(BUILD_PLUGIN)
+
+$(DIST)/common/channels/%.so: common/channels/%.c $(HEADERS) $(LIBEM)
+	$(BUILD_PLUGIN)
+
+$(DIST)/common/mmu/dat.so: PLUGIN += -DDAT_ADDRESS_BITS=20
+
+$(DIST)/common/mmu/%.so: common/mmu/%.c $(HEADERS) $(LIBEM)
+	$(BUILD_PLUGIN)
+
+$(PROCESSORS_DIR)/R65c02.so: common/processors/65c02/65c02.c common/processors/65c02/65c02.h $(HEADERS) $(LIBEM)
+	$(BUILD_PLUGIN) -DROCKWELL $(PROCDEF)
+
+$(PROCESSORS_DIR)/W65c02.so: common/processors/65c02/65c02.c common/processors/65c02/65c02.h $(HEADERS) $(LIBEM)
+	$(BUILD_PLUGIN) -DWDC $(PROCDEF)
+
+.SECONDEXPANSION:
+
+$(PROCESSORS_DIR)/%.so: common/processors/$$*/$$*.c common/processors/$$*/$$*.h $(HEADERS) $(LIBEM)
+	$(BUILD_PLUGIN) $(PROCDEF)
+
+# ---------------------------------------------------------------------------------------------
+# the files em needs at run time (the same as "make install" on Linux)
+# ---------------------------------------------------------------------------------------------
+files:
+	@for m in machines/*/; do \
+	  name=$$(basename $$m); \
+	  mkdir -p $(DIST)/machines/$$name; \
+	  for d in config roms softwares; do \
+	    if [ -d $$m$$d ]; then tar --exclude=src -C $$m -cf - $$d | tar -C $(DIST)/machines/$$name -xf -; fi; \
+	  done; \
+	  if [ -d $${m}disks ]; then cp -ru $${m}disks $(DIST)/machines/$$name/; fi; \
+	  for f in $$m*.md $$m*.pdf; do if [ -f $$f ]; then cp $$f $(DIST)/machines/$$name/; fi; done; \
+	done
+	@cp machines/*.md $(DIST)/machines/
+	@if [ -d tutorial ]; then cp -r tutorial $(DIST)/; fi
+	@cp README.md WINDOWS.md LICENSE gpl-3.0.txt CHANGELOG.md keyboard.txt $(DIST)/
+
+# the disks of $(DIST) are not removed : em writes in them
+clean:
+	rm -rf $(OBJ)
+	rm -f $(DIST)/em.exe $(DIST)/common/*/*.so $(DIST)/machines/*/devices/*.so

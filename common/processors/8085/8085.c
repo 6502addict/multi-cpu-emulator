@@ -1687,7 +1687,7 @@ listop(Machine *machine) {
       double opcount, totopcount;
       totopcount = (double) machine->opcode_count;
       opcount = (double) machine->opcode_stats[i];
-      printf("%02X  %-10s %10Ld %5.2f\n",
+      printf("%02X  %-10s %10lld %5.2f\n",
              i,
              optable[i].name,
              machine->opcode_stats[i],

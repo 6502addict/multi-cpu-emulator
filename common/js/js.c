@@ -89,6 +89,15 @@ int JSError(duk_context *ctx) {
 }
 
 
+#ifdef _WIN32
+// the debugger uses duk_trans_socket_unix.c, not ported
+void JSDebuggerAttach(duk_context *ctx) {
+  fprintf(stderr, "the javascript debugger is not available on Windows\n");
+}
+
+void JSDebuggerDetach(duk_context *ctx) {
+}
+#else
 static void DebuggerDetached(duk_context *ctx, void *udata) {
   int debugger_reattach = 0;
 
@@ -133,6 +142,7 @@ void JSDebuggerAttach(duk_context *ctx) {
 void JSDebuggerDetach(duk_context *ctx) {
   duk_trans_socket_finish();
 }
+#endif
 
 static duk_ret_t JSPrint(duk_context *ctx) {
   duk_push_string(ctx, " ");

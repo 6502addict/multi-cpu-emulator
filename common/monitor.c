@@ -13,13 +13,22 @@
 #include <errno.h>
 #include <ctype.h>
 #include <linux/limits.h>
+#ifdef _WIN32
+#define clock_gettime(clock, time)                   WinMonotonic(time)
+#define clock_nanosleep(clock, flags, time, rest)    (WinSleepUntil(time), 0)
+#define SERVICE_TIMER_POLL()                         WinTimerPoll()
+#else
+#define SERVICE_TIMER_POLL()                         // the timer is a signal
+#endif
 
 #include "machine.h"
 #include "sysdep.h"
 #include "monitor.h"
 #include "empath.h"
 
+#ifndef O_BINARY
 #define O_BINARY 0
+#endif
 
 static void do_memory(Machine *, char *, size_t, int *);
 static void do_device_map(Machine *, char *, size_t, int *);
@@ -378,7 +387,7 @@ Throttle(Machine *machine) {
   struct timespec now, target;
   double          emulated_us, real_us;
   uint64_t        done;
-  long            ns;
+  long long       ns;                            // long is 32 bits on Windows
 
   if (speed_mhz <= 0.0)
     return;
@@ -397,9 +406,9 @@ Throttle(Machine *machine) {
     return;
   }
   if (emulated_us > real_us) {
-    ns = (long) (emulated_us * 1000.0);          // the target, from the start of the reference
-    target.tv_sec  = throttle_time.tv_sec + ns / 1000000000L;
-    target.tv_nsec = throttle_time.tv_nsec + ns % 1000000000L;
+    ns = (long long) (emulated_us * 1000.0);     // the target, from the start of the reference
+    target.tv_sec  = throttle_time.tv_sec + ns / 1000000000LL;
+    target.tv_nsec = throttle_time.tv_nsec + ns % 1000000000LL;
     if (target.tv_nsec >= 1000000000L) {
       target.tv_nsec -= 1000000000L;
       target.tv_sec++;
@@ -430,6 +439,7 @@ MonitorGO(Machine *machine, uint16_t addr) {
   while(machine->break_flag == 0) {
     ProcessorExec(machine);
     Throttle(machine);
+    SERVICE_TIMER_POLL();
   }
   stop_service_timer();
   machine->break_flag = 0;          // new: leave the flag clean for the next command
@@ -455,6 +465,7 @@ MonitorExecute(Machine *machine, uint16_t addr) {
  again:
   ProcessorExec(machine);
   Throttle(machine);
+  SERVICE_TIMER_POLL();
   if (machine->breakpoints[ProcessorGetReg(machine, "PC")]) {
     ProcessorDASM(machine, ProcessorGetReg(machine, "PC"), 1);
     goto stop;
@@ -472,6 +483,7 @@ MonitorTrace(Machine *machine, int count) {
   do {
     ProcessorDASM(machine, ProcessorGetReg(machine, "PC"), 1);
     ProcessorExec(machine);
+    SERVICE_TIMER_POLL();
     --count;
   } while (!machine->break_flag && !machine->breakpoints[ProcessorGetReg(machine, "PC")] && (count != 0));
   stop_service_timer();
@@ -489,6 +501,7 @@ MonitorProfile(Machine *machine, uint16_t addr) {
   start_service_timer();
   while(! machine->break_flag && !machine->breakpoints[ProcessorGetReg(machine, "PC")]) {
     ProcessorExec(machine);
+    SERVICE_TIMER_POLL();
     if (machine->clocks > 1000000) {
       gettimeofday(&t1, &tz1);
       elapsed = (t1.tv_sec - t0.tv_sec) * 1000000;
@@ -862,7 +875,15 @@ Monitor(Machine *machine) {
     printf(">");
     fflush(stdout);
     cmdlen = sizeof(cmdline);
+    cmdline[0] = '\0';
     fgets(cmdline, cmdlen, stdin);
+#ifdef _WIN32
+    if ((feof(stdin) || cmdline[0] == '\0') && WinCtrlCPressed()) {   // Ctrl-C ends the read : not the end
+      clearerr(stdin);
+      printf("\n");
+      continue;
+    }
+#endif
     if (feof(stdin))
       exit(0);
     strcpy(raw_cmdline, cmdline);

@@ -203,17 +203,28 @@ em_switch_machine(const char *line) {
   for (i = 0; i < count && n < MAX_MODE_ARGS + MAX_OPTIONS + 3; i++)
     argv_new[n++] = args[i];
   argv_new[n] = NULL;
+#ifdef _WIN32
+  printf("machine: not available on Windows yet, leave em (X) and start em %s\n", config_name);
+#else
   stop_service_timer();
   printf("machine: starting %s ...\n", config_name);
   fflush(stdout);
   MonitorChannelKeep();
   execv("/proc/self/exe", argv_new);
   printf("machine: cannot start em again: %s\n", strerror(errno));
+#endif
   free(text);
 }
 
 // em --daemon : em goes in the background, the monitor is on the port 8000 (telnet).  Its output
 // goes nowhere, the monitor is the way to talk to it.
+#ifdef _WIN32
+static void
+Daemonize(void) {
+  fprintf(stderr, "em: --daemon is not available on Windows\n");
+  exit(1);
+}
+#else
 static void
 Daemonize(void) {
   pid_t pid;
@@ -242,6 +253,7 @@ Daemonize(void) {
       close(null_fd);
   }
 }
+#endif
 
 static void
 usage() {

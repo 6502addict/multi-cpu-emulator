@@ -719,7 +719,7 @@ dasm(Machine *machine, uint16_t addr, uint8_t trace) {
     tmp[6] = (cpu->CC.f.V)       ? 'V' : '-';
     tmp[7] = (cpu->CC.f.C)       ? 'C' : '-';
     tmp[8] = '\0';
-    printf("PC=%04X%c A=%02X X=%04X SP=%04X CC=%s %1d %ld", 
+    printf("PC=%04X%c A=%02X X=%04X SP=%04X CC=%s %1d %llu", 
 	   cpu->PC, 
 	   machine->breakpoints[cpu->PC] ? '*' : ' ',
 	   cpu->A,
@@ -727,7 +727,7 @@ dasm(Machine *machine, uint16_t addr, uint8_t trace) {
 	   cpu->SP,
 	   tmp,
 	   machine->ticks,
-	   machine->clocks
+	   (unsigned long long) machine->clocks
 	   );
   }
   printf("\n");
@@ -749,7 +749,7 @@ regs(Machine *machine) {
   tmp[7] = (cpu->CC.f.C)       ? 'C' : '-';
   tmp[8] = '\0';
   printf(" PC   A  X    SP   **HINZVC\n");
-  printf("%04X%c %02X %04X %04X %s %d %ld\n", 
+  printf("%04X%c %02X %04X %04X %s %d %llu\n", 
 	 cpu->PC, 
 	 machine->breakpoints[cpu->PC] ? '*' : ' ',
 	 cpu->A,
@@ -757,7 +757,7 @@ regs(Machine *machine) {
 	 cpu->SP,
 	 tmp,
 	 machine->ticks,
-	 machine->clocks
+	 (unsigned long long) machine->clocks
 	 );
 }
 
@@ -2301,7 +2301,7 @@ listop(Machine *machine) {
       double opcount, totopcount;
       totopcount =(double) machine->opcode_count;
       opcount =(double) machine->opcode_stats[i];	  
-      printf("%02X  %-3s %10Ld %5.2f\n", 
+      printf("%02X  %-3s %10lld %5.2f\n", 
 	     i,
 	     optable[i].name,
 	     machine->opcode_stats[i],
