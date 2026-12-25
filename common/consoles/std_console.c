@@ -68,6 +68,9 @@ static int  Service();
 static int  RealDrawChar(unsigned char, int, int);
 static void BuildScaledChars();
 static void ScrollBack(int);
+static void StopTyping();
+static void TypeNext();
+static void DropFile(const char *);
 
 
 extern int trace_mode;
@@ -188,13 +191,23 @@ static  unsigned long  keyseq[4][256];
 static  int            phase = 0;
 static  int            tick = 0;
 static  Queue         *kbdqueue = NULL;
+
+// A file dropped on the window (or a text pasted) is typed on the keyboard, one character at a
+// time : the program that runs in the machine reads it as if it were typed by hand.  A whole line
+// waits in the queue of the keyboard, the program takes the characters at its own speed.
+#define TYPE_LINE_PAUSE  5                    // calls of Service() after a Return (50 per second) : 100 ms
+#define TYPE_MAX         128                  // characters given at once, for very long lines
+
+static  char          *typed_text = NULL;     // NULL : nothing to type
+static  size_t         typed_next = 0;
+static  int            typed_pause = 0;
 static	char *	       colorname[MAXCOLORS] = {
   "green",
   "black"
 };
 
 void handle_reset();
-void handle_load(const char *);     // load a file dropped on the window (em.c)
+void handle_load(const char *);     // load a file into the memory (em.c)
 
 static Queue *QueueAlloc() {
     Queue *queue;
@@ -578,6 +591,111 @@ initkeymaps() {
 
 
 
+static void
+StopTyping() {
+  free(typed_text);
+  typed_text = NULL;
+}
+
+// types a text on the keyboard of the machine, TypeNext() sends it
+void
+ConsoleTypeText(const char *text) {
+  StopTyping();
+  typed_text  = strdup(text);
+  typed_next  = 0;
+  typed_pause = 0;
+}
+
+static void
+TypeFile(const char *path) {
+  FILE  *file;
+  long   size;
+  char  *text;
+  size_t length;
+
+  if ((file = fopen(path, "rb")) == NULL) {
+    printf("file not found %s\n", path);
+    return;
+  }
+  fseek(file, 0, SEEK_END);
+  size = ftell(file);
+  fseek(file, 0, SEEK_SET);
+  if (size < 0 || (text = malloc(size + 1)) == NULL) {
+    fclose(file);
+    return;
+  }
+  length = fread(text, 1, size, file);
+  text[length] = '\0';
+  fclose(file);
+  ConsoleTypeText(text);
+  free(text);
+}
+
+// Called by Service() : the next line of the text, only when the machine has read the previous
+// one.  Letters are sent in upper case as from the keyboard, a new line is a Return.
+static void
+TypeNext() {
+  unsigned char code;
+  int           count = 0;
+
+  if (typed_text == NULL || QueueSize(kbdqueue) > 0)
+    return;
+  if (typed_pause > 0) {
+    typed_pause--;
+    return;
+  }
+  while (count < TYPE_MAX) {
+    code = (unsigned char) typed_text[typed_next++];
+    if (code == '\0') {
+      StopTyping();
+      return;
+    }
+    if (code == '\r' && typed_text[typed_next] == '\n')   // CR LF : one Return, for the LF
+      continue;
+    if (code == '\n')
+      code = '\r';
+    if (code >= 0x7f)                                     // ASCII only
+      continue;
+    if (code >= 'a' && code <= 'z')
+      code = code - 'a' + 'A';
+    EnQueue(kbdqueue, code);
+    count++;
+    if (code == '\r') {
+      typed_pause = TYPE_LINE_PAUSE;                      // the machine works on the line
+      return;
+    }
+  }
+}
+
+// the files that go straight to the memory, all the others are typed
+static int
+IsMemoryImage(const char *path) {
+  static const char *extensions[] = { ".hex", ".ihx", ".s19", ".srec", ".mot", ".bin" };
+  const char *dot = strrchr(path, '.');
+  size_t i;
+
+  if (dot == NULL)
+    return 0;
+  for (i = 0; i < sizeof(extensions) / sizeof(extensions[0]); i++)
+    if (strcasecmp(dot, extensions[i]) == 0)
+      return 1;
+  return 0;
+}
+
+// a file dropped on the window.  With Shift held down it is typed, whatever its name.
+static void
+DropFile(const char *path) {
+  Window       root, child;
+  int          root_x, root_y, x, y;
+  unsigned int mask = 0;
+
+  XQueryPointer(display, win, &root, &child, &root_x, &root_y, &x, &y, &mask);
+  if (!(mask & ShiftMask) && IsMemoryImage(path))
+    handle_load(path);
+  else
+    TypeFile(path);
+}
+
 // The keyboard with the keymap "system" : X translates the key with the layout of the machine
 // (qwerty, azerty, qwertz ...), with Shift, AltGr and Control.  As with the table "azerty", the
 // letters are sent in upper case, the old monitors expect them.
@@ -607,6 +725,8 @@ SystemKey(XKeyEvent *keyevent) {
     return;
   if (code >= 'a' && code <= 'z')
     code = code - 'a' + 'A';
+  // a key typed by hand stops a file being typed
+  StopTyping();
   // typing goes back to the live screen
   ScrollBack(-view_offset);
   EnQueue(kbdqueue, code);
@@ -946,7 +1066,7 @@ Init(void *param) {
 	                     KeyPressMask | KeyReleaseMask | 
 	                     ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | 
 	                     EnterWindowMask | LeaveWindowMask);
-  DndInit(display, win, handle_load);        // files can be dropped on the window
+  DndInit(display, win, DropFile);           // files can be dropped on the window
   gc = XCreateGC(display, win, 0, &values);
   colormap = DefaultColormap(display, screen);
   for(i=0;i<MAXCOLORS;i++) {
@@ -1145,6 +1265,7 @@ Service() {
       phase = 0;
   }
   Event();
+  TypeNext();
   // The cursor is drawn over the character below it. When it moves, blinks or is
   // hidden (phase 2, a character has just been written) that cell is believed to
   // be unknown, so the loop below draws its character again.

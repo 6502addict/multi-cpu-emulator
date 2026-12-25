@@ -1,0 +1,4 @@
+/* X11/bitmaps/woman for Windows : the icon of the window is the one of Windows */
+#define sorceress_width  8
+#define sorceress_height 1
+static char sorceress_bits[] = { 0 };

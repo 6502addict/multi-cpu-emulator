@@ -6,9 +6,8 @@
 # The result is the folder win32-em/ : copy it to Windows and run em.exe from it (without EMPATH,
 # em uses the folder where em.exe is).
 #
-# Not in this version : the window (std_console), tty:, --daemon, the command "machine" and the
-# monitor on the network.  A machine is used with its serial line on the network :
-#   em -net altair/altair          then PuTTY or telnet on the port 8001
+# Not in this version : tty:, --daemon, the command "machine" and the
+# monitor on the network.
 #
 # The plugins keep the extension .so although they are DLL : the scripts of the machines are the
 # same on Linux and Windows.
@@ -30,9 +29,9 @@ LIBS     = -lws2_32 -lwinmm
 
 HEADERS  = $(wildcard common/*.h common/js/*.h common/win32/*.h)
 
-.PHONY: all clean
+.PHONY: all clean consoles devices channels mmus processors files
 
-all: $(DIST)/em.exe devices channels mmus processors files
+all: $(DIST)/em.exe consoles devices channels mmus processors files
 
 # ---------------------------------------------------------------------------------------------
 # the program.  duktape and the javascript bindings are in em.exe (libjs.so on Linux)
@@ -64,10 +63,12 @@ $(DIST)/em.exe $(LIBEM) &: $(OBJS)
 COMMON_DEVICES  = $(patsubst common/devices/%.c,$(DIST)/common/devices/%.so,$(wildcard common/devices/*.c))
 MACHINE_DEVICES = $(patsubst machines/%.c,$(DIST)/machines/%.so,$(wildcard machines/*/devices/*.c))
 CHANNELS        = $(addprefix $(DIST)/common/channels/,file.so net.so)
+CONSOLE         = $(DIST)/common/consoles/std_console.so
 MMUS            = $(addprefix $(DIST)/common/mmu/,flat.so dat.so tavernier_mmu.so)
 PROCESSORS      = 6502 65c02 6800 6809 ins8060 cpu8 8080 8085 2650
 PROCESSORS_DIR  = $(DIST)/common/processors
 
+consoles:   $(CONSOLE)
 devices:    $(COMMON_DEVICES) $(MACHINE_DEVICES)
 channels:   $(CHANNELS)
 mmus:       $(MMUS)
@@ -98,6 +99,13 @@ $(PROCESSORS_DIR)/R65c02.so: common/processors/65c02/65c02.c common/processors/6
 $(PROCESSORS_DIR)/W65c02.so: common/processors/65c02/65c02.c common/processors/65c02/65c02.h $(HEADERS) $(LIBEM)
 	$(BUILD_PLUGIN) -DWDC $(PROCDEF)
 
+# the window : the same std_console.c as on Linux, over the Xlib functions of x11_win32.c
+CONSOLE_SOURCES = $(addprefix common/consoles/,std_console.c font.c terminal.c) common/win32/x11_win32.c
+
+$(CONSOLE): $(CONSOLE_SOURCES) $(wildcard common/consoles/*.h common/win32/x11/X11/*.h) $(HEADERS) $(LIBEM)
+	@mkdir -p $(@D)
+	$(CC) $(PLUGIN) -Icommon/win32/x11 -static -o $@ $(CONSOLE_SOURCES) $(LIBEM) -lgdi32 -luser32 -lshell32
+
 .SECONDEXPANSION:
 
 $(PROCESSORS_DIR)/%.so: common/processors/$$*/$$*.c common/processors/$$*/$$*.h $(HEADERS) $(LIBEM)
@@ -107,6 +115,8 @@ $(PROCESSORS_DIR)/%.so: common/processors/$$*/$$*.c common/processors/$$*/$$*.h 
 # the files em needs at run time (the same as "make install" on Linux)
 # ---------------------------------------------------------------------------------------------
 files:
+	@mkdir -p $(DIST)/common/consoles/fonts
+	@cp common/consoles/fonts/*.fnt $(DIST)/common/consoles/fonts/
 	@for m in machines/*/; do \
 	  name=$$(basename $$m); \
 	  mkdir -p $(DIST)/machines/$$name; \

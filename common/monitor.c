@@ -563,6 +563,7 @@ static int IsIntelHexFile(const char *filename) {
 
 // A path pasted from Windows is accepted: "C:\\Users\\didier\\nibl.hex" (with or without
 // the quotes that "Copy as path" adds) becomes /mnt/c/Users/didier/nibl.hex (WSL).
+// em.exe (a real Windows program) keeps the drive letter : C:/Users/didier/nibl.hex
 // Any other name is copied as it is.
 static void NormalizePath(const char *name, char *path, size_t size) {
   size_t n = 0;
@@ -572,12 +573,14 @@ static void NormalizePath(const char *name, char *path, size_t size) {
     name++;
     length -= 2;
   }
+#ifndef _WIN32
   if ((length >= 3) && isalpha((unsigned char) name[0]) && (name[1] == ':') &&
       ((name[2] == '\\') || (name[2] == '/'))) {
     n += snprintf(path, size, "/mnt/%c/", tolower((unsigned char) name[0]));
     name   += 3;
     length -= 3;
   }
+#endif
   while ((length-- > 0) && (n < size - 1)) {
     path[n++] = (*name == '\\') ? '/' : *name;
     name++;
@@ -600,7 +603,61 @@ static void ResolveSoftware(Machine *machine, char *filename, size_t size) {
     snprintf(filename, size, "%s", path);
 }
 
-// Load a file chosen by its extension (S-records, Intel HEX, else binary).
+// A text file for the WozMon of the Apple 1 (tools bintomon, hextomon, s19tomon) :
+//   0300: A9 00 8D 12 D0      bytes stored from address 0300
+//   : 60 EA                   the bytes that follow
+//   0300R                     the address of the program
+// Returns 0, or -1 when the file cannot be read or has a line that is not understood.
+static int
+WozLoad(Machine *machine, const char *filename, int *has_start, uint16_t *start) {
+  FILE         *file;
+  char          line[256];
+  unsigned      address = 0;
+  unsigned      count = 0;
+  int           number = 0;
+
+  if ((file = fopen(filename, "r")) == NULL) {
+    printf("file not found %s\n", filename);
+    return -1;
+  }
+  while (fgets(line, sizeof(line), file) != NULL) {
+    char    *p = line;
+    char    *end;
+    unsigned value;
+
+    number++;
+    while (isspace((unsigned char) *p))
+      p++;
+    if (*p == '\0')
+      continue;
+    value = (unsigned) strtoul(p, &end, 16);
+    if (end != p)
+      address = value;
+    if (toupper((unsigned char) *end) == 'R' && end != p) {
+      *start     = (uint16_t) address;
+      *has_start = 1;
+      continue;
+    }
+    if (*end != ':') {
+      printf("%s: line %d is not a WozMon line\n", filename, number);
+      fclose(file);
+      return -1;
+    }
+    for (p = end + 1; ; p = end) {
+      value = (unsigned) strtoul(p, &end, 16);
+      if (end == p)
+        break;
+      MMUWrite(machine, (uint16_t) address, (unsigned char) value);
+      address++;
+      count++;
+    }
+  }
+  fclose(file);
+  printf("%u bytes loaded from %s\n", count, filename);
+  return 0;
+}
+
+// Load a file chosen by its extension (S-records, Intel HEX, WozMon, else binary).
 // Used by the monitor, the JS "load" function and the console drag and drop.
 // The PC is set if set_pc is not 0 and the file gives a start address.
 // Returns the start address, 0 if there is none (or on error).
@@ -616,6 +673,8 @@ uint16_t MonitorLoadFileEx(Machine *machine, const char *name, int set_pc) {
     status = S19Load(machine, filename, &has_start, &start);
   else if (IsIntelHexFile(filename))
     status = IHexLoad(machine, filename, &has_start, &start);
+  else if (HasExtension(filename, ".mon"))
+    status = WozLoad(machine, filename, &has_start, &start);
   else
     return MonitorLoad(machine, filename, set_pc);
   if ((status == 0) && has_start) {
